@@ -2002,68 +2002,63 @@ function useMicRecorder(onCapture) {
   return { isRecording, status, error, toggle };
 }
 
-const CHORD_ROOT_NAMES = ['C','C\u266F','D','D\u266F','E','F','F\u266F','G','G\u266F','A','A\u266F','B'];
-
-// Interval sets (semitones above the root) for the chord shapes we try to
-// recognize. Ordered roughly simplest-first so ties lean toward the more
-// common reading (e.g. a plain major triad over a sus4 that also fits).
-const CHORD_QUALITIES = [
-  { suffix: '',     intervals: [0, 4, 7] },      // major
-  { suffix: 'm',    intervals: [0, 3, 7] },      // minor
-  { suffix: '7',    intervals: [0, 4, 7, 10] },  // dominant 7th
-  { suffix: 'maj7', intervals: [0, 4, 7, 11] },  // major 7th
-  { suffix: 'm7',   intervals: [0, 3, 7, 10] },  // minor 7th
-  { suffix: 'sus4', intervals: [0, 5, 7] },
-  { suffix: 'sus2', intervals: [0, 2, 7] },
-  { suffix: 'dim',  intervals: [0, 3, 6] },
-  { suffix: 'aug',  intervals: [0, 4, 8] }
-];
-
-// Builds a 12-bin "chroma" vector (one energy value per pitch class, folding
-// every octave on top of itself) from the analyser's frequency-domain data.
-// This is the same basic technique chord-recognition tools use: it throws
-// away which octave a note was in and just asks "how much C, C#, D... energy
-// is present right now", which is what chord shapes are made of.
-function computeChroma(freqDb, sampleRate, fftSize) {
-  const chroma = new Float32Array(12);
+// Finds every individual pitch currently sounding in the analyser's
+// frequency-domain data - a simple polyphonic pitch detector, rather than a
+// chroma-based chord-name matcher. The technique: pick out the local peaks
+// in the magnitude spectrum, then walk them loudest-first, keeping each peak
+// as a "fundamental" only if it isn't a near-exact integer multiple (2x, 3x,
+// 4x...) of a fundamental already kept - which is what a harmonic/overtone
+// of a note already being counted looks like. What's left is a best-effort
+// list of the actual notes being played (e.g. all three notes of a triad),
+// not just a single guessed chord label. Works best on a single clear
+// instrument (guitar/piano/ukulele); a full band mix with drums and vocals
+// is much harder to pick apart.
+function detectChordNotes(freqDb, sampleRate, fftSize) {
   const binHz = sampleRate / fftSize;
-  const minBin = Math.max(1, Math.floor(65 / binHz));   // ~C2
-  const maxBin = Math.min(freqDb.length - 1, Math.ceil(1050 / binHz)); // ~C6
+  const minBin = Math.max(2, Math.floor(70 / binHz));   // ~D2
+  const maxBin = Math.min(freqDb.length - 2, Math.ceil(1300 / binHz)); // ~E6
+  const NOISE_FLOOR = -80;
+  if (maxBin <= minBin) return [];
+
+  // Collect local maxima in the magnitude spectrum.
+  const peaks = [];
   for (let bin = minBin; bin <= maxBin; bin++) {
     const db = freqDb[bin];
-    if (db < -85) continue; // below noise floor, skip
-    const freq = bin * binHz;
-    const midi = 69 + 12 * Math.log2(freq / 440);
-    const pc = ((Math.round(midi) % 12) + 12) % 12;
-    chroma[pc] += Math.pow(10, db / 20);
+    if (db < NOISE_FLOOR) continue;
+    if (db < freqDb[bin - 1] || db < freqDb[bin + 1]) continue; // not a local peak
+    peaks.push({ freq: bin * binHz, mag: Math.pow(10, db / 20) });
   }
-  let max = 0;
-  for (let i = 0; i < 12; i++) if (chroma[i] > max) max = chroma[i];
-  if (max > 0) for (let i = 0; i < 12; i++) chroma[i] /= max;
-  return chroma;
-}
+  if (!peaks.length) return [];
 
-// Template-matches a chroma vector against every root/quality combination
-// (12 roots x 9 shapes) and returns the best-scoring guess, or null if
-// nothing scores confidently enough (silence, noise, or too muddy/ambiguous
-// a mix to call - e.g. a full band recording rather than a clean instrument).
-function matchChord(chroma) {
-  const totalEnergy = chroma.reduce((a, b) => a + b, 0);
-  if (totalEnergy < 1.2) return null;
+  peaks.sort((a, b) => b.mag - a.mag);
+  const maxMag = peaks[0].mag;
+  const HARMONIC_TOLERANCE = 0.035; // ~3.5%, generous enough for slightly detuned instruments
 
-  let best = null;
-  for (let root = 0; root < 12; root++) {
-    for (const q of CHORD_QUALITIES) {
-      let inSum = 0;
-      for (const iv of q.intervals) inSum += chroma[(root + iv) % 12];
-      const outSum = totalEnergy - inSum;
-      const outCount = 12 - q.intervals.length;
-      const score = (inSum / q.intervals.length) - 0.5 * (outSum / outCount);
-      if (!best || score > best.score) best = { root, suffix: q.suffix, score };
-    }
+  const fundamentals = [];
+  for (const peak of peaks) {
+    if (peak.mag < maxMag * 0.06) break; // too quiet relative to the loudest note to trust
+    const isHarmonic = fundamentals.some(f => {
+      const ratio = peak.freq / f.freq;
+      const nearestMultiple = Math.round(ratio);
+      return nearestMultiple >= 1 && Math.abs(ratio - nearestMultiple) / nearestMultiple < HARMONIC_TOLERANCE;
+    });
+    if (isHarmonic) continue;
+    fundamentals.push(peak);
+    if (fundamentals.length >= 6) break; // cap how many simultaneous notes we'll report
   }
-  if (!best || best.score < 0.18) return null;
-  return { label: CHORD_ROOT_NAMES[best.root] + best.suffix, score: best.score };
+
+  // Convert each fundamental frequency to the nearest real note, folding
+  // away duplicates (e.g. two peaks that both round to the same note).
+  const seen = new Set();
+  const notes = [];
+  for (const f of fundamentals) {
+    const note = nearestNoteFromFreq(f.freq);
+    if (!note || seen.has(note.midi)) continue;
+    seen.add(note.midi);
+    notes.push(note);
+  }
+  notes.sort((a, b) => a.midi - b.midi);
+  return notes;
 }
 
 // Listens to the microphone and tries to name the chord being played (e.g.
