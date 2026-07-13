@@ -1,0 +1,4765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Melody, Spelled Out</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.development.js" crossorigin></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.development.js" crossorigin></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.0/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --bg: #0e0c09;
+    --panel: #241f16;
+    --panel-2: #2f2818;
+    --ivory: #f8f3e7;
+    --muted: #c3b49a;
+    --brass: #d8ae57;
+    --brass-dim: #a3854a;
+    --wine: #c15f6c;
+    --line: #4a422f;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 20% -10%, rgba(201,162,75,0.10), transparent 45%),
+      var(--bg);
+    color:var(--ivory);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:48px 24px 96px;}
+
+  .keystrip{
+    height:10px;
+    display:flex;
+    margin-bottom:34px;
+    border-radius:2px;
+    overflow:hidden;
+    box-shadow:0 1px 0 rgba(0,0,0,0.4);
+  }
+  .keystrip div{flex:1;}
+  .keystrip .w{background:var(--ivory);}
+  .keystrip .b{background:#0c0a08; flex:0.62; margin:0 -0.31%;}
+
+  header{margin-bottom:46px;}
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-optical-sizing:auto;
+    font-size:clamp(28px,5vw,42px);
+    margin:0 0 8px;
+    letter-spacing:-0.01em;
+  }
+  h1 em{color:var(--brass); font-style:italic;}
+  .sub{color:var(--muted); font-size:15px; max-width:56ch; line-height:1.55;}
+
+  .dropzone{
+    border:1px dashed var(--line);
+    border-radius:10px;
+    background:var(--panel);
+    padding:28px 22px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+    margin-bottom:30px;
+  }
+  .dropzone.drag{border-color:var(--brass); background:var(--panel-2);}
+  .dropzone .glyph{
+    font-family:'Space Mono', monospace;
+    font-size:22px;
+    color:var(--brass);
+    display:block;
+    margin-bottom:10px;
+  }
+  .dropzone .main{font-size:14.5px; color:var(--ivory);}
+  .dropzone .hint{font-size:12.5px; color:var(--muted); margin-top:6px;}
+  .dropzone input{display:none;}
+
+  .error{
+    border:1px solid var(--wine);
+    background:rgba(154,68,80,0.12);
+    color:#eecbcf;
+    padding:14px 16px;
+    border-radius:8px;
+    font-size:13.5px;
+    margin-bottom:22px;
+    line-height:1.5;
+  }
+
+  .controls{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:16px;
+    margin-bottom:34px;
+    padding-bottom:26px;
+    border-bottom:1px solid var(--line);
+  }
+  .field{display:flex; flex-direction:column; gap:5px;}
+  .field label{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted);}
+  select{
+    background:var(--panel);
+    color:var(--ivory);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:8px 10px;
+    font-family:'Inter',sans-serif;
+    font-size:13.5px;
+    min-width:200px;
+  }
+  .mode-switch{
+    display:flex;
+    border:1px solid var(--line);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .mode-btn{
+    background:var(--panel);
+    color:var(--muted);
+    border:none;
+    padding:8px 14px;
+    font-size:12.5px;
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+    transition:background .15s ease, color .15s ease;
+  }
+  .mode-btn + .mode-btn{ border-left:1px solid var(--line); }
+  .mode-btn.active{ background:var(--brass); color:#1a1610; font-weight:600; }
+  .mode-btn:hover:not(.active){ background:var(--panel-2); color:var(--ivory); }
+
+  .note.notehead-wrap{
+    background:transparent;
+    border:none;
+    padding:0;
+    display:flex;
+    align-items:center;
+    gap:2px;
+  }
+  .notehead-shape{
+    display:inline-flex;
+    flex:0 0 auto;
+    color:var(--ivory);
+    line-height:0;
+  }
+  .staff-bass .notehead-shape{ color:var(--wine); }
+  .accidental-mark{
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    color:var(--ivory);
+    line-height:1;
+  }
+
+  .tabs{
+    display:flex;
+    gap:22px;
+    margin-bottom:32px;
+    border-bottom:1px solid var(--line);
+  }
+  .tab-btn{
+    background:transparent;
+    border:none;
+    color:var(--muted);
+    padding:10px 2px;
+    font-size:14px;
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    margin-bottom:-1px;
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .tab-btn.active{ color:var(--brass); border-bottom-color:var(--brass); font-weight:600; }
+  .tab-btn:hover:not(.active){ color:var(--ivory); }
+
+  .composer-intro{ margin-bottom:20px; }
+  .composer-measure{
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:16px 18px 18px;
+    background:var(--panel);
+    margin-bottom:20px;
+  }
+  .composer-measure-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:8px;
+  }
+  .measure-number-input{
+    width:60px;
+    background:var(--panel-2);
+    color:var(--brass);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:5px 8px;
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+  }
+  .composer-staff-label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--muted);
+    margin:12px 0 6px;
+  }
+  .note-editor-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    align-items:center;
+  }
+  .note-editor-chip{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:6px 8px;
+  }
+  .chip-rest{
+    display:flex;
+    align-items:center;
+    gap:4px;
+    font-size:11px;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+  .chip-rest input{ accent-color:var(--brass); width:12px; height:12px; }
+  .note-editor-chip select,
+  .note-editor-chip input[type="number"]{
+    background:var(--bg);
+    color:var(--ivory);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:4px 5px;
+    font-size:12px;
+    font-family:'Inter',sans-serif;
+    min-width:0;
+    width:auto;
+  }
+  .note-editor-chip input[type="number"]{ width:44px; }
+  .note-editor-chip input[type="text"]{
+    background:var(--bg);
+    color:var(--ivory);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:4px 6px;
+    font-size:12px;
+    font-family:'Fraunces',serif;
+    width:72px;
+  }
+  .chip-remove{
+    background:transparent;
+    border:none;
+    color:var(--wine);
+    cursor:pointer;
+    font-size:15px;
+    line-height:1;
+    padding:0 2px;
+    transition:opacity .15s ease;
+  }
+  .chip-remove:hover{ opacity:0.7; }
+  .add-note-btn{
+    background:transparent;
+    border:1px dashed var(--brass-dim);
+    color:var(--brass);
+    padding:6px 12px;
+    border-radius:6px;
+    font-size:12px;
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  .add-note-btn:hover{ background:var(--panel-2); }
+  .add-measure-btn{ margin-bottom:26px; }
+  .composer-controls{ margin-bottom:22px; }
+
+  .note-pad{
+    display:flex;
+    flex-wrap:wrap;
+    gap:20px;
+    align-items:center;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:14px 16px;
+    margin-bottom:18px;
+  }
+  .note-pad-label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .accidental-toggle{
+    display:flex;
+    border:1px solid var(--line);
+    border-radius:6px;
+    overflow:hidden;
+    width:fit-content;
+  }
+  .accidental-btn{
+    background:var(--panel-2);
+    color:var(--muted);
+    border:none;
+    padding:6px 12px;
+    font-size:14px;
+    cursor:pointer;
+    font-family:'Space Mono',monospace;
+    transition:background .15s ease, color .15s ease;
+  }
+  .accidental-btn+.accidental-btn{ border-left:1px solid var(--line); }
+  .accidental-btn.active{ background:var(--brass); color:var(--bg); }
+  .octave-stepper{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .octave-stepper button{
+    width:28px;
+    height:28px;
+    border-radius:6px;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--ivory);
+    font-size:15px;
+    cursor:pointer;
+    line-height:1;
+    transition:border-color .15s ease;
+  }
+  .octave-stepper button:hover{ border-color:var(--brass-dim); }
+  .octave-stepper span{
+    min-width:16px;
+    text-align:center;
+    font-family:'Space Mono',monospace;
+    color:var(--brass);
+    font-size:15px;
+  }
+  .letter-btn-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-bottom:12px;
+  }
+  .letter-btn{
+    width:36px;
+    height:36px;
+    border-radius:8px;
+    border:1px solid var(--brass-dim);
+    background:transparent;
+    color:var(--brass);
+    font-family:'Space Mono',monospace;
+    font-size:14px;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  .letter-btn:hover{ background:var(--panel-2); }
+  .rest-btn{
+    padding:0 14px;
+    height:36px;
+    border-radius:8px;
+    border:1px dashed var(--muted);
+    background:transparent;
+    color:var(--muted);
+    font-size:12px;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  .rest-btn:hover{ background:var(--panel-2); }
+  .note-pill-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    align-items:flex-start;
+    margin-bottom:10px;
+  }
+  .note-pill{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:2px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:6px 10px;
+    color:var(--ivory);
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    cursor:pointer;
+    transition:border-color .15s ease;
+  }
+  .note-pill:hover{ border-color:var(--brass-dim); }
+  .pill-lyric{
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    font-size:10px;
+    color:var(--muted);
+    max-width:70px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .chip-done{
+    background:transparent;
+    border:1px solid var(--brass-dim);
+    color:var(--brass);
+    border-radius:6px;
+    padding:5px 12px;
+    font-size:12px;
+    cursor:pointer;
+  }
+  .bass-toggle-row{ margin-bottom:0; }
+
+  .mic-record{ display:flex; flex-direction:column; gap:6px; }
+  .mic-record-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .mic-btn.recording{
+    background:var(--wine);
+    border-color:var(--wine);
+    color:#fff2f0;
+  }
+  .mic-btn.recording:hover{ background:var(--wine); color:#fff2f0; }
+  .mic-dot{
+    display:inline-block;
+    width:7px; height:7px;
+    border-radius:50%;
+    background:#fff2f0;
+    margin-right:7px;
+    animation:mic-pulse 1s infinite ease-in-out;
+  }
+  @keyframes mic-pulse{
+    0%,100%{ opacity:1; }
+    50%{ opacity:0.3; }
+  }
+  .mic-target-toggle{
+    display:flex;
+    border:1px solid var(--line);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .mic-target-btn{
+    background:var(--panel-2);
+    color:var(--muted);
+    border:none;
+    padding:6px 12px;
+    font-size:11.5px;
+    cursor:pointer;
+    font-family:'Inter',sans-serif;
+    transition:background .15s ease, color .15s ease;
+  }
+  .mic-target-btn+.mic-target-btn{ border-left:1px solid var(--line); }
+  .mic-target-btn.active{ background:var(--brass); color:#1a1610; font-weight:600; }
+  .mic-status{
+    font-size:11.5px;
+    color:var(--muted);
+    max-width:260px;
+    line-height:1.4;
+  }
+  .mic-status.mic-error{ color:var(--wine); }
+
+  .chord-listener{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:14px 16px;
+    margin-bottom:18px;
+  }
+  .chord-listener-head{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .chord-listener-head .mic-status{ max-width:440px; margin-top:2px; }
+  .chord-live{
+    margin-top:12px;
+    font-family:'Space Mono',monospace;
+    font-size:32px;
+    color:var(--brass);
+    letter-spacing:.02em;
+  }
+  .chord-live-empty{
+    font-size:14px;
+    color:var(--muted);
+    font-family:'Inter',sans-serif;
+  }
+  .chord-log{ margin-top:14px; }
+  .chord-log-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:8px;
+  }
+  .chord-log-actions{ display:flex; gap:8px; }
+  .chord-chip-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .chord-chip{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:5px 6px 5px 12px;
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    color:var(--ivory);
+  }
+  .chord-chip button{
+    width:20px;
+    height:20px;
+    border-radius:5px;
+    border:1px solid var(--brass-dim);
+    background:transparent;
+    color:var(--brass);
+    font-size:13px;
+    line-height:1;
+    cursor:pointer;
+  }
+  .chord-chip button:hover{ background:var(--panel); }
+
+  .library-io-row{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:12px;
+    margin-bottom:26px;
+  }
+  .library-io-row .ghost{ font-size:12.5px; padding:7px 14px; }
+  .library-io-label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--muted);
+    margin-right:2px;
+  }
+  .library-io-msg{
+    font-size:12.5px;
+    color:var(--brass);
+  }
+  .help-toggle{
+    background:transparent;
+    border:1px solid var(--brass-dim);
+    color:var(--brass);
+    border-radius:6px;
+    padding:7px 16px;
+    font-size:12px;
+    cursor:pointer;
+    font-family:'Inter',sans-serif;
+    margin-top:16px;
+    transition:background .15s ease;
+  }
+  .help-toggle:hover{ background:var(--panel-2); }
+  .help-panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:20px 22px;
+    margin:18px 0 26px;
+  }
+  .help-section{ margin-bottom:20px; }
+  .help-section:last-child{ margin-bottom:0; }
+  .help-section h3{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:15px;
+    color:var(--brass);
+    margin:0 0 8px;
+  }
+  .help-section p{
+    font-size:13px;
+    color:var(--ivory);
+    line-height:1.55;
+    margin:0 0 8px;
+  }
+  .help-steps{
+    margin:0;
+    padding-left:20px;
+    font-size:13px;
+    color:var(--ivory);
+    line-height:1.65;
+  }
+  .help-steps li{ margin-bottom:5px; }
+  .help-steps.featured{
+    background:var(--panel-2);
+    border:1px solid var(--brass-dim);
+    border-radius:8px;
+    padding:14px 16px 14px 32px;
+  }
+  .help-badge{
+    display:inline-block;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    color:var(--brass);
+    border:1px solid var(--brass-dim);
+    border-radius:4px;
+    padding:1px 6px;
+    margin-left:8px;
+    vertical-align:middle;
+  }
+
+  .song-name-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+    margin-bottom:20px;
+  }
+  .song-name-input{
+    flex:1;
+    min-width:160px;
+    background:var(--panel-2);
+    color:var(--ivory);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:9px 12px;
+    font-family:'Fraunces',serif;
+    font-size:15px;
+  }
+  .song-list{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .song-card{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:16px 18px;
+  }
+  .song-card-name{
+    font-family:'Fraunces',serif;
+    font-size:17px;
+    color:var(--ivory);
+    margin-bottom:4px;
+  }
+  .song-card-meta{
+    font-size:11.5px;
+    color:var(--muted);
+  }
+  .song-card-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .song-delete{
+    border:1px solid var(--wine);
+    border-radius:6px;
+    padding:7px 10px;
+    font-size:12px;
+  }
+
+  .upload-save-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+    margin-bottom:22px;
+  }
+  .upload-save-row .song-name-input{ max-width:320px; }
+
+  .link-form{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:14px 16px;
+    margin-bottom:20px;
+  }
+  .link-form input{
+    background:var(--panel-2);
+    color:var(--ivory);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:8px 10px;
+    font-family:'Inter',sans-serif;
+    font-size:13px;
+  }
+  .link-form input[name="name"]{ flex:0 1 180px; }
+  .link-form input[name="url"]{ flex:1 1 220px; }
+  .link-form input[name="note"]{ flex:1 1 200px; }
+  .link-list{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .link-card{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:14px 18px;
+  }
+  .link-card-main{ min-width:0; }
+  .link-card-name{
+    font-family:'Fraunces',serif;
+    font-size:16px;
+    color:var(--ivory);
+    margin-bottom:3px;
+  }
+  .link-card-name a{ color:var(--brass); text-decoration:none; }
+  .link-card-name a:hover{ text-decoration:underline; }
+  .link-card-note{
+    font-size:12px;
+    color:var(--muted);
+  }
+  .link-card-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .link-edit-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    align-items:center;
+    flex:1;
+  }
+  .link-edit-row input{
+    background:var(--panel-2);
+    color:var(--ivory);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:7px 9px;
+    font-family:'Inter',sans-serif;
+    font-size:12.5px;
+  }
+  .link-edit-row input[name="name"]{ flex:0 1 150px; }
+  .link-edit-row input[name="url"]{ flex:1 1 200px; }
+  .link-edit-row input[name="note"]{ flex:1 1 160px; }
+
+  .toggle{
+    display:flex; align-items:center; gap:8px;
+    font-size:13px; color:var(--ivory);
+    cursor:pointer; user-select:none;
+    margin-top:18px;
+  }
+  .toggle input{accent-color:var(--brass); width:14px; height:14px;}
+
+  .actions{display:flex; gap:10px; margin-left:auto; margin-top:18px; align-items:center;}
+  .tempo-input{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:6px 10px;
+  }
+  .tempo-input input{
+    width:48px;
+    background:transparent;
+    border:none;
+    color:var(--ivory);
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+  }
+  .tempo-input span{
+    font-size:11px;
+    color:var(--muted);
+  }
+
+  button.ghost{
+    background:transparent;
+    border:1px solid var(--brass-dim);
+    color:var(--brass);
+    padding:8px 14px;
+    border-radius:6px;
+    font-size:12.5px;
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+    transition:background .15s ease, color .15s ease;
+  }
+  button.ghost:hover{background:var(--brass); color:#1a1610;}
+
+  button.primary{
+    background:var(--brass);
+    border:1px solid var(--brass);
+    color:#1a1610;
+    padding:9px 16px;
+    border-radius:6px;
+    font-size:12.5px;
+    font-weight:600;
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+    transition:background .15s ease, transform .1s ease;
+  }
+  button.primary:hover{ background:#e7bf6f; border-color:#e7bf6f; }
+  button.primary:active{ transform:translateY(1px); }
+  button.primary:disabled{ opacity:0.55; cursor:default; }
+
+
+  .filename{
+    font-family:'Space Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    margin-bottom:22px;
+  }
+  .filename b{color:var(--brass);}
+
+  .score{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:32px 24px;
+    overflow-x:auto;
+  }
+  .measure{
+    display:flex;
+    align-items:flex-start;
+    padding:0 14px 10px 14px;
+    position:relative;
+    border-right:2px solid var(--brass-dim);
+    margin-bottom:30px;
+    width:100%;
+  }
+  .measure:last-child{border-right:none;}
+  .measure .num{
+    position:absolute;
+    top:-18px; left:6px;
+    font-size:10px;
+    color:var(--muted);
+    font-family:'Space Mono',monospace;
+  }
+  .staff{
+    position:relative;
+    height:96px;
+    width:100%;
+    min-width:2px;
+    flex:1;
+  }
+  .grand{
+    display:flex;
+    flex-direction:column;
+    gap:38px;
+    border-left:3px solid var(--brass-dim);
+    padding-left:12px;
+    flex:1;
+    width:100%;
+  }
+  .clef-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .clef-label{
+    width:24px;
+    flex:0 0 24px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .clef-glyph{
+    font-size:32px;
+    line-height:1;
+    color:var(--brass);
+  }
+  .staff-bass .note{ border-color:var(--wine); }
+  .staffline{
+    position:absolute;
+    left:0; right:0;
+    height:1px;
+    background:var(--line);
+  }
+  .group{
+    position:relative;
+    display:inline-flex;
+    flex-direction:column;
+    align-items:center;
+    width:46px;
+    height:100%;
+  }
+  .note{
+    position:absolute;
+    transform:translate(-50%,-50%);
+    left:50%;
+    font-family:'Space Mono', monospace;
+    font-weight:700;
+    font-size:19px;
+    color:var(--ivory);
+    background:var(--panel);
+    padding:1px 5px;
+    border-radius:4px;
+    border:1px solid var(--line);
+    white-space:nowrap;
+    z-index:2;
+  }
+  .note .oct{font-size:10px; color:var(--brass); vertical-align:super; margin-left:1px;}
+  .note.rest{color:var(--muted); border-style:dashed;}
+  .stem{
+    position:absolute;
+    left:50%;
+    width:1px;
+    background:var(--brass-dim);
+    bottom:0;
+    z-index:1;
+  }
+  .chordnotes{
+    position:absolute;
+    left:50%;
+    transform:translateX(-50%);
+    top:2px;
+    font-family:'Space Mono',monospace;
+    font-size:9.5px;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+  .lyric{
+    position:absolute;
+    bottom:-24px;
+    left:50%;
+    transform:translateX(-50%);
+    font-family:'Fraunces', serif;
+    font-size:13.5px;
+    color:var(--brass);
+    white-space:nowrap;
+  }
+  .measures-row{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(200px, 1fr));
+    width:100%;
+    min-width:620px;
+  }
+
+  .measure{
+    transition:background-color .18s ease, box-shadow .18s ease;
+    scroll-margin:24px;
+  }
+  .measure-active{
+    background:rgba(201,162,75,0.09);
+    border-radius:8px;
+    box-shadow:inset 0 0 0 1px rgba(201,162,75,0.28);
+  }
+  .measure-active .num{ color:var(--brass); }
+
+  .note{
+    transition:background-color .12s ease, color .12s ease, box-shadow .12s ease, border-color .12s ease;
+  }
+  .note-active .note:not(.notehead-wrap){
+    background:var(--brass);
+    color:#1a1610;
+    border-color:var(--brass);
+    box-shadow:0 0 0 3px rgba(201,162,75,0.32);
+    z-index:3;
+  }
+  .note-active .note.rest{
+    background:var(--panel-2);
+    color:var(--brass);
+    border-color:var(--brass);
+    box-shadow:0 0 0 3px rgba(201,162,75,0.22);
+  }
+  .staff-bass .note-active .note:not(.notehead-wrap){
+    background:var(--wine);
+    color:var(--ivory);
+    border-color:var(--wine);
+    box-shadow:0 0 0 3px rgba(154,68,80,0.32);
+  }
+  .note-active .notehead-shape{
+    color:var(--brass);
+    filter:drop-shadow(0 0 3px rgba(201,162,75,0.55));
+  }
+  .staff-bass .note-active .notehead-shape{
+    color:var(--wine);
+    filter:drop-shadow(0 0 3px rgba(154,68,80,0.55));
+  }
+  .note-active .accidental-mark{
+    color:var(--brass);
+  }
+  .note-active .lyric{
+    color:#fff2d6;
+    font-weight:600;
+  }
+
+  .practice-nav{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .practice-nav-btn{
+    padding:8px 12px !important;
+    font-family:'Space Mono',monospace;
+  }
+  .practice-nav .measure-indicator{
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+    color:var(--muted);
+    min-width:112px;
+    text-align:center;
+  }
+  .practice-repeat-toggle{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-size:13px;
+    color:var(--ivory);
+    cursor:pointer;
+    user-select:none;
+  }
+  .practice-repeat-toggle input{accent-color:var(--brass); width:14px; height:14px;}
+  .practice-repeat-toggle.on{ color:var(--brass); font-weight:600; }
+  .practice-out-of-range{ opacity:0.35; }
+
+  .range-input{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:6px 10px;
+  }
+  .range-input input{
+    width:40px;
+    background:transparent;
+    border:none;
+    color:var(--ivory);
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    text-align:center;
+  }
+  .range-input span{
+    font-size:11px;
+    color:var(--muted);
+  }
+
+  .measure.practice-selectable{ cursor:pointer; }
+  .measure.practice-selected{
+    box-shadow: inset 0 0 0 1px var(--brass-dim);
+    border-radius:8px;
+  }
+
+  .undo-redo-row{
+    display:flex;
+    gap:8px;
+  }
+  .undo-redo-row button{
+    padding:8px 12px;
+    font-family:'Space Mono',monospace;
+  }
+
+  .empty{
+    color:var(--muted);
+    font-size:13.5px;
+    padding:30px 10px;
+    text-align:center;
+  }
+
+  .empty-state{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    text-align:center;
+    padding:44px 20px;
+    gap:6px;
+  }
+  .empty-state-icon{
+    color:var(--brass-dim);
+    opacity:0.75;
+    margin-bottom:8px;
+  }
+  .empty-state-title{
+    font-family:'Fraunces',serif;
+    font-size:16px;
+    color:var(--ivory);
+  }
+  .empty-state-hint{
+    font-size:13px;
+    color:var(--muted);
+    max-width:38ch;
+    line-height:1.5;
+  }
+  .empty-state-action{ margin-top:14px; }
+
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .spinner{
+    display:inline-block;
+    width:22px; height:22px;
+    border-radius:50%;
+    border:2px solid var(--line);
+    border-top-color:var(--brass);
+    animation:spin .7s linear infinite;
+  }
+  .spinner.spinner-sm{
+    width:13px; height:13px;
+    border-width:1.6px;
+    vertical-align:-2px;
+    margin-right:6px;
+  }
+  .loading-state{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+    padding:44px 20px;
+    color:var(--muted);
+    font-size:13px;
+  }
+
+  @keyframes shimmer{
+    0%{ background-position:-200px 0; }
+    100%{ background-position:calc(200px + 100%) 0; }
+  }
+  .skeleton-list{ display:flex; flex-direction:column; gap:12px; }
+  .skeleton-card{
+    height:64px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:
+      linear-gradient(90deg, var(--panel) 0%, var(--panel-2) 50%, var(--panel) 100%);
+    background-size:200px 100%;
+    background-repeat:no-repeat;
+    animation:shimmer 1.3s ease-in-out infinite;
+  }
+
+  .dropzone.parsing{ cursor:default; border-color:var(--brass-dim); }
+  .dropzone-loading{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    font-size:13.5px;
+    color:var(--ivory);
+  }
+
+  footer{
+    margin-top:26px;
+    font-size:11.5px;
+    color:var(--muted);
+    text-align:center;
+  }
+
+  .floating-player{
+    position:fixed;
+    left:50%;
+    bottom:22px;
+    transform:translate(-50%, 0);
+    display:flex;
+    align-items:center;
+    gap:10px;
+    max-width:calc(100vw - 32px);
+    background:var(--panel-2);
+    border:1px solid var(--brass-dim);
+    border-radius:999px;
+    padding:8px 10px 8px 18px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.5);
+    z-index:60;
+    animation:floating-player-in .2s ease;
+  }
+  @keyframes floating-player-in{
+    from{ opacity:0; transform:translate(-50%, 14px); }
+    to{ opacity:1; transform:translate(-50%, 0); }
+  }
+  .floating-player-label{
+    font-family:'Fraunces',serif;
+    font-size:13px;
+    color:var(--ivory);
+    max-width:160px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .floating-player-controls{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex:0 0 auto;
+  }
+  .floating-player-btn{
+    width:34px; height:34px;
+    flex:0 0 auto;
+    border-radius:50%;
+    border:none;
+    background:var(--brass);
+    color:#1a1610;
+    font-size:13px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    transition:background .15s ease, transform .1s ease;
+  }
+  .floating-player-btn:hover{ background:#e7bf6f; }
+  .floating-player-btn:active{ transform:translateY(1px); }
+  .floating-player-stop{
+    background:transparent;
+    border:1px solid var(--wine);
+    color:var(--wine);
+  }
+  .floating-player-stop:hover{ background:var(--wine); color:#fff2f0; }
+
+  /* ---- Keyboard focus visibility ---- */
+  button, a, input, select, textarea, [tabindex]{ outline:none; }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible{
+    outline:2px solid var(--brass);
+    outline-offset:2px;
+    border-radius:4px;
+  }
+  .letter-btn:focus-visible,
+  .octave-stepper button:focus-visible,
+  .accidental-btn:focus-visible,
+  .chip-remove:focus-visible,
+  .mode-btn:focus-visible,
+  .mic-target-btn:focus-visible,
+  .tab-btn:focus-visible{
+    outline-offset:1px;
+  }
+  .measure.practice-selectable:focus-visible{
+    outline:2px solid var(--brass);
+    outline-offset:2px;
+    border-radius:8px;
+  }
+
+  /* ---- Responsive layout ---- */
+  @media (max-width:640px){
+    .wrap{ padding:32px 16px 72px; }
+    header{ margin-bottom:32px; }
+    .sub{ font-size:14px; }
+
+    .tabs{
+      gap:16px;
+      overflow-x:auto;
+      -webkit-overflow-scrolling:touch;
+      scrollbar-width:none;
+    }
+    .tabs::-webkit-scrollbar{ display:none; }
+    .tab-btn{ white-space:nowrap; flex:0 0 auto; }
+
+    .controls{ gap:14px; }
+    .field{ width:100%; }
+    select{ min-width:0; width:100%; }
+    .actions{ margin-left:0; width:100%; }
+    .practice-nav{ flex-wrap:wrap; }
+
+    .dropzone{ padding:22px 16px; }
+    .score{ padding:22px 14px; }
+    .measures-row{
+      grid-template-columns:1fr;
+      min-width:0;
+    }
+
+    .song-card, .link-card{
+      flex-direction:column;
+      align-items:flex-start;
+    }
+    .song-card-actions, .link-card-actions{ width:100%; }
+    .link-edit-row{ width:100%; }
+
+    .composer-measure{ padding:14px 14px 16px; }
+    .help-panel{ padding:16px 16px; }
+    .note-pad{ padding:12px 14px; }
+    .link-form{ padding:12px 14px; }
+    .floating-player-label{ max-width:110px; }
+  }
+
+  @media (max-width:400px){
+    h1{ font-size:24px; }
+    .tab-btn{ font-size:13px; padding:10px 1px; }
+    .letter-btn{ width:32px; height:32px; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useRef, useMemo, useCallback, useEffect } = React;
+
+const STEP_ORDER = ['C','D','E','F','G','A','B'];
+
+const TYPE_QN = { whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25, '32nd': 0.125, '64th': 0.0625, '128th': 0.03125 };
+
+function parseMeasureNotes(measureEl, divisionsRef) {
+  Array.from(measureEl.children).filter(n => n.tagName === 'attributes').forEach(a => {
+    const divEl = a.querySelector('divisions');
+    if (divEl) {
+      const v = parseInt(divEl.textContent, 10);
+      if (v > 0) divisionsRef.value = v;
+    }
+  });
+
+  const noteEls = Array.from(measureEl.children).filter(n => n.tagName === 'note');
+  const groupsByStaff = {};
+  noteEls.forEach(noteEl => {
+    const isChord = !!noteEl.querySelector(':scope > chord');
+    const staffEl = noteEl.querySelector(':scope > staff');
+    const staff = staffEl ? staffEl.textContent.trim() : '1';
+    if (!groupsByStaff[staff]) groupsByStaff[staff] = [];
+    const groups = groupsByStaff[staff];
+
+    const durEl = noteEl.querySelector(':scope > duration');
+    let durationQN;
+    if (durEl) {
+      const dur = parseInt(durEl.textContent, 10);
+      durationQN = dur / (divisionsRef.value || 1);
+    } else {
+      const typeEl = noteEl.querySelector(':scope > type');
+      let base = (typeEl && TYPE_QN[typeEl.textContent.trim()]) || 1;
+      const dotCount = noteEl.querySelectorAll(':scope > dot').length;
+      for (let i = 0; i < dotCount; i++) base *= 1.5;
+      durationQN = base;
+    }
+    if (!durationQN || durationQN <= 0) durationQN = 1;
+
+    const restEl = noteEl.querySelector(':scope > rest');
+    let noteData;
+    if (restEl) {
+      noteData = { rest: true, durationQN };
+    } else {
+      const pitchEl = noteEl.querySelector(':scope > pitch');
+      if (!pitchEl) return;
+      const stepEl = pitchEl.querySelector('step');
+      const octEl = pitchEl.querySelector('octave');
+      if (!stepEl || !octEl) return;
+      const step = stepEl.textContent.trim();
+      const alterEl = pitchEl.querySelector('alter');
+      const alter = alterEl ? parseInt(alterEl.textContent, 10) : 0;
+      const octave = parseInt(octEl.textContent, 10);
+      const stepIndex = STEP_ORDER.indexOf(step);
+      const accidental = alter === 1 ? '\u266F' : alter === -1 ? '\u266D' : alter === 2 ? '\uD834\uDD2A' : alter === -2 ? '\uD834\uDD2B' : '';
+      noteData = { rest: false, step, accidental, octave, height: octave * 7 + stepIndex, durationQN };
+    }
+
+    const lyricEl = noteEl.querySelector(':scope > lyric');
+    let lyric = null;
+    if (lyricEl) {
+      const textNodes = Array.from(lyricEl.querySelectorAll('text')).map(t => t.textContent).join('');
+      const syllabic = lyricEl.querySelector('syllabic') ? lyricEl.querySelector('syllabic').textContent : 'single';
+      if (textNodes) lyric = { text: textNodes, syllabic };
+    }
+
+    if (isChord && groups.length > 0) {
+      groups[groups.length - 1].chord.push(noteData);
+    } else {
+      groups.push({ main: noteData, chord: [], lyric });
+    }
+  });
+  return groupsByStaff;
+}
+
+function parseMusicXML(xmlText) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlText, 'application/xml');
+  if (doc.querySelector('parsererror')) {
+    throw new Error("That file couldn't be read as XML. Make sure it's an uncompressed MusicXML file (.musicxml or .xml), not a compressed .mxl.");
+  }
+  const scoreParts = Array.from(doc.querySelectorAll('part-list score-part'));
+  if (scoreParts.length === 0) {
+    throw new Error("No parts found. This doesn't look like a MusicXML score.");
+  }
+  const soundTempoEl = doc.querySelector('sound[tempo]');
+  const tempoBPM = soundTempoEl ? parseFloat(soundTempoEl.getAttribute('tempo')) : 100;
+
+  const parts = scoreParts.map(sp => {
+    const id = sp.getAttribute('id');
+    const nameEl = sp.querySelector('part-name');
+    const name = (nameEl && nameEl.textContent.trim()) || id;
+    const partEl = doc.querySelector('part[id="' + id + '"]');
+    const measureEls = partEl ? Array.from(partEl.querySelectorAll('measure')) : [];
+    const divisionsRef = { value: 1 };
+    const measures = measureEls.map(m => ({
+      number: m.getAttribute('number'),
+      staves: parseMeasureNotes(m, divisionsRef)
+    }));
+    const hasLyrics = measures.some(m => Object.values(m.staves).some(groups => groups.some(g => g.lyric)));
+    const hasBass = measures.some(m => (m.staves['2'] || []).length > 0);
+    return { id, name, measures, hasLyrics, hasBass, tempoBPM: (tempoBPM && tempoBPM > 0) ? tempoBPM : 100 };
+  });
+  return parts;
+}
+
+async function extractMusicXMLFromMxl(arrayBuffer) {
+  if (typeof JSZip === 'undefined') {
+    throw new Error("The .mxl reader (JSZip) didn't load. Check your connection and reload the page.");
+  }
+  const zip = await JSZip.loadAsync(arrayBuffer);
+
+  let rootPath = null;
+  const containerEntry = zip.file('META-INF/container.xml');
+  if (containerEntry) {
+    const containerText = await containerEntry.async('string');
+    const containerDoc = new DOMParser().parseFromString(containerText, 'application/xml');
+    const rootfileEl = containerDoc.querySelector('rootfile');
+    if (rootfileEl) rootPath = rootfileEl.getAttribute('full-path');
+  }
+
+  if (!rootPath || !zip.file(rootPath)) {
+    const candidates = Object.keys(zip.files).filter(name => {
+      const f = zip.files[name];
+      const lower = name.toLowerCase();
+      return !f.dir && !lower.startsWith('meta-inf/') && (lower.endsWith('.xml') || lower.endsWith('.musicxml'));
+    });
+    rootPath = candidates[0];
+  }
+
+  if (!rootPath || !zip.file(rootPath)) {
+    throw new Error("Couldn't find a MusicXML file inside this .mxl archive.");
+  }
+
+  return zip.file(rootPath).async('string');
+}
+
+const MIDI_PITCH_INFO_SHARP = [
+  { step: 'C', accidental: '' },
+  { step: 'C', accidental: '\u266F' },
+  { step: 'D', accidental: '' },
+  { step: 'D', accidental: '\u266F' },
+  { step: 'E', accidental: '' },
+  { step: 'F', accidental: '' },
+  { step: 'F', accidental: '\u266F' },
+  { step: 'G', accidental: '' },
+  { step: 'G', accidental: '\u266F' },
+  { step: 'A', accidental: '' },
+  { step: 'A', accidental: '\u266F' },
+  { step: 'B', accidental: '' }
+];
+
+// Used when the MIDI file's key signature has flats, so black keys are
+// spelled the way they'd actually be notated in that key (Bb instead of A#).
+const MIDI_PITCH_INFO_FLAT = [
+  { step: 'C', accidental: '' },
+  { step: 'D', accidental: '\u266D' },
+  { step: 'D', accidental: '' },
+  { step: 'E', accidental: '\u266D' },
+  { step: 'E', accidental: '' },
+  { step: 'F', accidental: '' },
+  { step: 'G', accidental: '\u266D' },
+  { step: 'G', accidental: '' },
+  { step: 'A', accidental: '\u266D' },
+  { step: 'A', accidental: '' },
+  { step: 'B', accidental: '\u266D' },
+  { step: 'B', accidental: '' }
+];
+
+function midiPitchToNoteData(pitch, durationQN, useFlats) {
+  const pc = ((pitch % 12) + 12) % 12;
+  const octave = Math.floor(pitch / 12) - 1;
+  const { step, accidental } = (useFlats ? MIDI_PITCH_INFO_FLAT : MIDI_PITCH_INFO_SHARP)[pc];
+  const stepIndex = STEP_ORDER.indexOf(step);
+  return { rest: false, step, accidental, octave, height: octave * 7 + stepIndex, durationQN };
+}
+
+function readVLQ(bytes, pos) {
+  let value = 0;
+  let b;
+  do {
+    b = bytes[pos.i++];
+    value = (value << 7) | (b & 0x7f);
+  } while (b & 0x80);
+  return value;
+}
+
+function parseMIDITracks(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const readStr = (start, len) => {
+    let s = '';
+    for (let k = 0; k < len; k++) s += String.fromCharCode(bytes[start + k]);
+    return s;
+  };
+  if (readStr(0, 4) !== 'MThd') {
+    throw new Error("That doesn't look like a Standard MIDI File (missing MThd header).");
+  }
+  const dv = new DataView(arrayBuffer);
+  const headerLen = dv.getUint32(4);
+  const format = dv.getUint16(8);
+  const ntrks = dv.getUint16(10);
+  const division = dv.getUint16(12);
+  if (division & 0x8000) {
+    throw new Error("This MIDI file uses SMPTE-based timing, which isn't supported. Please export with ticks-per-quarter-note timing.");
+  }
+
+  let pos = { i: 8 + headerLen };
+  const tracks = [];
+  for (let t = 0; t < ntrks && pos.i < bytes.length; t++) {
+    if (readStr(pos.i, 4) !== 'MTrk') break;
+    pos.i += 4;
+    const trackLen = dv.getUint32(pos.i);
+    pos.i += 4;
+    const trackEnd = pos.i + trackLen;
+    const events = [];
+    let tick = 0;
+    let runningStatus = null;
+    while (pos.i < trackEnd) {
+      const delta = readVLQ(bytes, pos);
+      tick += delta;
+      let statusByte = bytes[pos.i];
+      if (statusByte < 0x80) {
+        statusByte = runningStatus;
+      } else {
+        pos.i++;
+        if (statusByte < 0xF0) runningStatus = statusByte;
+      }
+      if (statusByte === 0xFF) {
+        const metaType = bytes[pos.i++];
+        const len = readVLQ(bytes, pos);
+        const data = bytes.slice(pos.i, pos.i + len);
+        pos.i += len;
+        events.push({ tick, type: 'meta', metaType, data });
+      } else if (statusByte === 0xF0 || statusByte === 0xF7) {
+        const len = readVLQ(bytes, pos);
+        pos.i += len;
+      } else {
+        const type = statusByte & 0xF0;
+        const channel = statusByte & 0x0F;
+        if (type === 0xC0 || type === 0xD0) {
+          const p1 = bytes[pos.i++];
+          events.push({ tick, type, channel, p1 });
+        } else {
+          const p1 = bytes[pos.i++];
+          const p2 = bytes[pos.i++];
+          events.push({ tick, type, channel, p1, p2 });
+        }
+      }
+    }
+    pos.i = trackEnd;
+    tracks.push(events);
+  }
+  return { format, division, tracks };
+}
+
+function parseMIDIFile(arrayBuffer) {
+  const { division, tracks } = parseMIDITracks(arrayBuffer);
+  if (!tracks.length) {
+    throw new Error("No tracks found in this MIDI file.");
+  }
+
+  let tempoBPM = null;
+  let timeSig = { numerator: 4, denominator: 4 };
+  let foundTimeSig = false;
+  let keySigSharps = null; // signed count from the key signature meta event: >0 sharps, <0 flats
+
+  tracks.forEach(events => {
+    events.forEach(ev => {
+      if (ev.type !== 'meta') return;
+      if (ev.metaType === 0x51 && ev.data.length >= 3 && tempoBPM === null) {
+        const usPerQuarter = (ev.data[0] << 16) | (ev.data[1] << 8) | ev.data[2];
+        if (usPerQuarter > 0) tempoBPM = Math.round(60000000 / usPerQuarter);
+      } else if (ev.metaType === 0x58 && ev.data.length >= 2 && !foundTimeSig) {
+        timeSig = { numerator: ev.data[0], denominator: Math.pow(2, ev.data[1]) };
+        foundTimeSig = true;
+      } else if (ev.metaType === 0x59 && ev.data.length >= 1 && keySigSharps === null) {
+        let sf = ev.data[0];
+        if (sf > 127) sf -= 256; // stored as an unsigned byte; convert back to signed (-7..7)
+        keySigSharps = sf;
+      }
+    });
+  });
+  if (!tempoBPM || tempoBPM <= 0) tempoBPM = 120;
+  const measureLenQN = (timeSig.numerator * 4) / timeSig.denominator || 4;
+  const useFlats = keySigSharps !== null && keySigSharps < 0;
+
+  const rawParts = [];
+
+  tracks.forEach((events, trackIdx) => {
+    let trackName = null;
+    const lyricEvents = [];
+    events.forEach(ev => {
+      if (ev.type !== 'meta') return;
+      if ((ev.metaType === 0x03) && !trackName) {
+        trackName = Array.from(ev.data).map(b => String.fromCharCode(b)).join('').trim();
+      } else if (ev.metaType === 0x05) {
+        const text = Array.from(ev.data).map(b => String.fromCharCode(b)).join('').trim();
+        if (text) lyricEvents.push({ tick: ev.tick, text });
+      }
+    });
+
+    const byChannel = {};
+    events.forEach(ev => {
+      if (ev.type !== 0x90 && ev.type !== 0x80) return;
+      const isNoteOn = ev.type === 0x90 && ev.p2 > 0;
+      const isNoteOff = ev.type === 0x80 || (ev.type === 0x90 && ev.p2 === 0);
+      if (!byChannel[ev.channel]) byChannel[ev.channel] = { pending: {}, notes: [] };
+      const chData = byChannel[ev.channel];
+      if (isNoteOn) {
+        if (!chData.pending[ev.p1]) chData.pending[ev.p1] = [];
+        chData.pending[ev.p1].push(ev.tick);
+      } else if (isNoteOff) {
+        const queue = chData.pending[ev.p1];
+        if (queue && queue.length) {
+          const startTick = queue.shift();
+          if (ev.tick > startTick) {
+            chData.notes.push({ startTick, endTick: ev.tick, pitch: ev.p1 });
+          }
+        }
+      }
+    });
+
+    Object.keys(byChannel).forEach(channelKey => {
+      const channel = parseInt(channelKey, 10);
+      if (channel === 9) return; // skip the standard percussion channel
+      const notes = byChannel[channelKey].notes;
+      if (!notes || !notes.length) return;
+      notes.sort((a, b) => a.startTick - b.startTick || a.pitch - b.pitch);
+      const avgPitch = notes.reduce((sum, n) => sum + n.pitch, 0) / notes.length;
+
+      const flatGroups = [];
+      let i = 0;
+      let cursorEndTick = 0;
+      while (i < notes.length) {
+        const startTick = notes[i].startTick;
+        const chordNotes = [];
+        while (i < notes.length && notes[i].startTick === startTick) {
+          chordNotes.push(notes[i]);
+          i++;
+        }
+        if (startTick > cursorEndTick) {
+          const gapQN = (startTick - cursorEndTick) / division;
+          if (gapQN >= 0.125) {
+            flatGroups.push({ main: { rest: true, durationQN: quantizeQN(gapQN) }, chord: [], lyric: null, _tick: cursorEndTick });
+          }
+        }
+        const mainNote = chordNotes[0];
+        const groupEndTick = Math.max(...chordNotes.map(n => n.endTick));
+        const durationQN = quantizeQN((mainNote.endTick - mainNote.startTick) / division);
+        const mainData = midiPitchToNoteData(mainNote.pitch, durationQN, useFlats);
+        const chordData = chordNotes.slice(1).map(n => midiPitchToNoteData(n.pitch, quantizeQN((n.endTick - n.startTick) / division), useFlats));
+        flatGroups.push({ main: mainData, chord: chordData, lyric: null, _tick: startTick });
+        cursorEndTick = Math.max(cursorEndTick, groupEndTick);
+      }
+
+      if (!flatGroups.length) return;
+
+      if (lyricEvents.length) {
+        const sortedLyrics = lyricEvents.slice().sort((a, b) => a.tick - b.tick);
+        let li = 0;
+        flatGroups.forEach(g => {
+          if (g.main.rest) return;
+          let assigned = null;
+          while (li < sortedLyrics.length && sortedLyrics[li].tick <= g._tick + division * 0.05) {
+            assigned = sortedLyrics[li].text;
+            li++;
+          }
+          if (assigned) g.lyric = { text: assigned, syllabic: 'single' };
+        });
+      }
+
+      flatGroups.forEach(g => { delete g._tick; });
+
+      const measures = [];
+      let measureGroups = [];
+      let posInMeasure = 0;
+      let measureNum = 1;
+      flatGroups.forEach(g => {
+        let remaining = g.main.durationQN;
+        let firstFragment = true;
+        while (remaining > 0.0001) {
+          const spaceLeft = measureLenQN - posInMeasure;
+          const take = Math.min(remaining, spaceLeft);
+          if (firstFragment) {
+            measureGroups.push({ main: { ...g.main, durationQN: take }, chord: g.chord, lyric: g.lyric });
+            firstFragment = false;
+          } else {
+            // This fragment is the continuation of a single sustained note that
+            // got split purely so each measure shows the right note-shape/duration.
+            // Mark it tied so playback holds the original note through instead of
+            // re-triggering a fresh attack at the measure boundary.
+            measureGroups.push({ main: { ...g.main, durationQN: take, tied: true }, chord: [], lyric: null });
+          }
+          posInMeasure += take;
+          remaining -= take;
+          if (posInMeasure >= measureLenQN - 0.0001) {
+            measures.push({ number: String(measureNum), staves: { '1': measureGroups } });
+            measureNum++;
+            measureGroups = [];
+            posInMeasure = 0;
+          }
+        }
+      });
+      if (measureGroups.length) {
+        measures.push({ number: String(measureNum), staves: { '1': measureGroups } });
+      }
+      if (!measures.length) return;
+
+      const hasLyrics = measures.some(m => m.staves['1'].some(g => g.lyric));
+      const isGenericName = !trackName;
+      const label = trackName
+        ? (Object.keys(byChannel).length > 1 ? trackName + ' (ch ' + (channel + 1) + ')' : trackName)
+        : ('Track ' + (trackIdx + 1) + (Object.keys(byChannel).length > 1 ? ' \u00b7 ch ' + (channel + 1) : ''));
+      rawParts.push({
+        id: 'miditrack_' + trackIdx + '_ch' + channel,
+        name: label,
+        isGenericName,
+        measures,
+        hasLyrics,
+        hasBass: false,
+        tempoBPM,
+        avgPitch
+      });
+    });
+  });
+
+  if (!rawParts.length) {
+    throw new Error("No playable note events were found in this MIDI file (or all notes were on the percussion channel).");
+  }
+
+  // Most piano MIDI exports put the right hand and left hand on two separate
+  // tracks (or two channels within one track). Rather than showing those as
+  // two separate single-staff "parts" the user has to pick between, combine
+  // them into a single grand staff, the way MusicXML piano parts normally
+  // look: the higher-pitched of the two becomes the treble staff, the
+  // lower-pitched becomes the bass staff.
+  let parts;
+  if (rawParts.length === 2) {
+    const [a, b] = rawParts;
+    const treble = a.avgPitch >= b.avgPitch ? a : b;
+    const bass = a.avgPitch >= b.avgPitch ? b : a;
+    const label = (treble.isGenericName && bass.isGenericName)
+      ? 'Piano'
+      : (treble.name + ' & ' + bass.name);
+    const measureCount = Math.max(treble.measures.length, bass.measures.length);
+    const measures = [];
+    for (let i = 0; i < measureCount; i++) {
+      const tM = treble.measures[i];
+      const bM = bass.measures[i];
+      measures.push({
+        number: String(i + 1),
+        staves: {
+          '1': tM ? tM.staves['1'] : [{ main: { rest: true, durationQN: measureLenQN }, chord: [], lyric: null }],
+          '2': bM ? bM.staves['1'] : [{ main: { rest: true, durationQN: measureLenQN }, chord: [], lyric: null }]
+        }
+      });
+    }
+    parts = [{
+      id: 'miditrack_grand',
+      name: label,
+      measures,
+      hasLyrics: treble.hasLyrics || bass.hasLyrics,
+      hasBass: true,
+      tempoBPM
+    }];
+  } else {
+    parts = rawParts.map(p => ({
+      id: p.id, name: p.name, measures: p.measures, hasLyrics: p.hasLyrics,
+      hasBass: false, tempoBPM: p.tempoBPM
+    }));
+  }
+
+  return parts;
+}
+
+function quantizeQN(qn) {
+  const snapped = Math.round(qn / 0.25) * 0.25;
+  return snapped > 0 ? snapped : 0.25;
+}
+
+function heightRangeForStaff(part, staffKey) {
+  const heights = [];
+  part.measures.forEach(m => {
+    const groups = m.staves[staffKey] || [];
+    groups.forEach(g => {
+      if (!g.main.rest) heights.push(g.main.height);
+      g.chord.forEach(c => { if (!c.rest) heights.push(c.height); });
+    });
+  });
+  if (heights.length === 0) return { min: 28, max: 42 };
+  return { min: Math.min(...heights), max: Math.max(...heights) };
+}
+
+// Fixed diatonic reference point for each clef's bottom staff line, so a
+// note's vertical position reflects real staff notation (G always on its
+// proper line) instead of floating based on this particular song's pitch
+// range. "height" is octave*7 + stepIndex (STEP_ORDER), so it's one unit
+// per diatonic step (line-to-space or space-to-line).
+const CLEF_BOTTOM_LINE_HEIGHT = {
+  treble: 4 * 7 + STEP_ORDER.indexOf('E'), // E4, bottom line of the treble staff
+  bass: 2 * 7 + STEP_ORDER.indexOf('G')    // G2, bottom line of the bass staff
+};
+
+function topForHeight(h, clef) {
+  const bottomLineHeight = clef === 'bass' ? CLEF_BOTTOM_LINE_HEIGHT.bass : CLEF_BOTTOM_LINE_HEIGHT.treble;
+  // 5 stafflines sit at top:10%..70% (15% apart), so each staffline gap is
+  // two diatonic steps (line-space-line) => 7.5% per single diatonic step.
+  const top = 70 - (h - bottomLineHeight) * 7.5;
+  return top + '%';
+}
+
+const STEP_SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+function midiFromNote(step, accidental, octave) {
+  let semitone = STEP_SEMITONES[step];
+  if (accidental === '\u266F') semitone += 1;
+  else if (accidental === '\u266D') semitone -= 1;
+  else if (accidental === '\uD834\uDD2A') semitone += 2;
+  else if (accidental === '\uD834\uDD2B') semitone -= 2;
+  return (octave + 1) * 12 + semitone;
+}
+
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+const SEMITONE_TO_STEP = [
+  ['C', ''], ['C', '\u266F'], ['D', ''], ['D', '\u266F'], ['E', ''],
+  ['F', ''], ['F', '\u266F'], ['G', ''], ['G', '\u266F'], ['A', ''],
+  ['A', '\u266F'], ['B', '']
+];
+
+function nearestNoteFromFreq(freq) {
+  if (!freq || freq <= 0 || !isFinite(freq)) return null;
+  const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+  if (midi < 12 || midi > 119) return null;
+  const octave = Math.floor(midi / 12) - 1;
+  const semitone = ((midi % 12) + 12) % 12;
+  const [step, accidental] = SEMITONE_TO_STEP[semitone];
+  return { step, accidental, octave, midi };
+}
+
+// Cheap windowed autocorrelation over a plausible vocal/instrument pitch
+// range (~55Hz-1050Hz), with a light parabolic refinement around the peak.
+function correlationAtLag(buffer, lag) {
+  const N = buffer.length;
+  let sum = 0;
+  for (let i = 0; i < N - lag; i++) sum += buffer[i] * buffer[i + lag];
+  return sum;
+}
+
+function autoCorrelate(buffer, sampleRate) {
+  const N = buffer.length;
+  let rms = 0;
+  for (let i = 0; i < N; i++) rms += buffer[i] * buffer[i];
+  rms = Math.sqrt(rms / N);
+  if (rms < 0.012) return -1;
+
+  const minLag = Math.max(2, Math.floor(sampleRate / 1050));
+  const maxLag = Math.min(N - 2, Math.ceil(sampleRate / 55));
+  if (maxLag <= minLag) return -1;
+
+  let bestLag = -1, bestCorr = -Infinity;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    const c = correlationAtLag(buffer, lag);
+    if (c > bestCorr) { bestCorr = c; bestLag = lag; }
+  }
+  if (bestLag < 0 || bestCorr <= 0) return -1;
+
+  const cPrev = correlationAtLag(buffer, bestLag - 1);
+  const cNext = correlationAtLag(buffer, bestLag + 1);
+  let refinedLag = bestLag;
+  const denom = (cPrev - 2 * bestCorr + cNext);
+  if (denom !== 0) {
+    const shift = 0.5 * (cPrev - cNext) / denom;
+    if (shift > -1 && shift < 1) refinedLag = bestLag + shift;
+  }
+
+  const freq = sampleRate / refinedLag;
+  if (!isFinite(freq) || freq < 55 || freq > 1050) return -1;
+  return freq;
+}
+
+let sharedAudioCtx = null;
+let activeAudioNodes = [];
+let playbackToken = 0;
+let playbackStopTimeout = null;
+let playbackRafId = null;
+let playbackProgressCb = null;
+let playbackPaused = false;
+let playbackTickFn = null;
+let playbackFinishFn = null;
+let playbackEndTimestamp = null;
+let playbackRemainingMs = null;
+let playbackSchedulerId = null;
+let playbackSchedulerFn = null;
+// How far ahead (seconds) we schedule notes, and how often we check. Scheduling
+// the entire song's worth of oscillators in one synchronous burst (which is
+// what this used to do) can silently fail on longer/denser pieces - some
+// browsers just drop most of a large batch of far-future-scheduled nodes
+// instead of erroring, which looks exactly like "notes move but no sound".
+// Scheduling in small batches just ahead of playback time is the standard,
+// reliable way to drive Web Audio for anything more than a few notes.
+const SCHEDULE_LOOKAHEAD_SEC = 0.25;
+const SCHEDULE_INTERVAL_MS = 40;
+
+function getAudioCtx() {
+  if (!sharedAudioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    sharedAudioCtx = new Ctx();
+  }
+  return sharedAudioCtx;
+}
+
+// Listens to the microphone, detects sung/hummed/played pitches, and calls
+// onCapture(note) once per sustained new pitch (note = {step, accidental, octave, midi}).
+function useMicRecorder(onCapture) {
+  const [isRecording, setIsRecording] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState(null);
+  const streamRef = useRef(null);
+  const analyserRef = useRef(null);
+  const rafRef = useRef(null);
+  const bufRef = useRef(null);
+  const stableMidiRef = useRef(null);
+  const stableSinceRef = useRef(0);
+  const lastCapturedRef = useRef(null);
+  const onCaptureRef = useRef(onCapture);
+  onCaptureRef.current = onCapture;
+
+  const stop = useCallback(() => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+    analyserRef.current = null;
+    setIsRecording(false);
+    setStatus('');
+  }, []);
+
+  const start = useCallback(async () => {
+    setError(null);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError("This browser doesn't support microphone access.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      streamRef.current = stream;
+      const ctx = getAudioCtx();
+      if (ctx.state === 'suspended') await ctx.resume();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      source.connect(analyser);
+      analyserRef.current = analyser;
+      bufRef.current = new Float32Array(analyser.fftSize);
+      stableMidiRef.current = null;
+      lastCapturedRef.current = null;
+      setIsRecording(true);
+      setStatus('Listening\u2026');
+
+      const tick = () => {
+        const analyserNode = analyserRef.current;
+        if (!analyserNode) return;
+        analyserNode.getFloatTimeDomainData(bufRef.current);
+        const freq = autoCorrelate(bufRef.current, ctx.sampleRate);
+        if (freq > 0) {
+          const note = nearestNoteFromFreq(freq);
+          if (note) {
+            if (stableMidiRef.current !== note.midi) {
+              stableMidiRef.current = note.midi;
+              stableSinceRef.current = performance.now();
+            } else if (performance.now() - stableSinceRef.current > 180 && lastCapturedRef.current !== note.midi) {
+              lastCapturedRef.current = note.midi;
+              setStatus('Heard ' + note.step + note.accidental + note.octave);
+              onCaptureRef.current(note);
+            }
+          }
+        } else {
+          stableMidiRef.current = null;
+          lastCapturedRef.current = null;
+          setStatus('Listening\u2026');
+        }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } catch (err) {
+      setError(
+        err && err.name === 'NotAllowedError'
+          ? 'Microphone access was blocked. Allow it in your browser\u2019s site settings and try again.'
+          : (err.message || 'Could not access the microphone.')
+      );
+      setIsRecording(false);
+    }
+  }, []);
+
+  useEffect(() => stop, [stop]);
+
+  const toggle = useCallback(() => {
+    if (isRecording) stop(); else start();
+  }, [isRecording, start, stop]);
+
+  return { isRecording, status, error, toggle };
+}
+
+const CHORD_ROOT_NAMES = ['C','C\u266F','D','D\u266F','E','F','F\u266F','G','G\u266F','A','A\u266F','B'];
+
+// Interval sets (semitones above the root) for the chord shapes we try to
+// recognize. Ordered roughly simplest-first so ties lean toward the more
+// common reading (e.g. a plain major triad over a sus4 that also fits).
+const CHORD_QUALITIES = [
+  { suffix: '',     intervals: [0, 4, 7] },      // major
+  { suffix: 'm',    intervals: [0, 3, 7] },      // minor
+  { suffix: '7',    intervals: [0, 4, 7, 10] },  // dominant 7th
+  { suffix: 'maj7', intervals: [0, 4, 7, 11] },  // major 7th
+  { suffix: 'm7',   intervals: [0, 3, 7, 10] },  // minor 7th
+  { suffix: 'sus4', intervals: [0, 5, 7] },
+  { suffix: 'sus2', intervals: [0, 2, 7] },
+  { suffix: 'dim',  intervals: [0, 3, 6] },
+  { suffix: 'aug',  intervals: [0, 4, 8] }
+];
+
+// Builds a 12-bin "chroma" vector (one energy value per pitch class, folding
+// every octave on top of itself) from the analyser's frequency-domain data.
+// This is the same basic technique chord-recognition tools use: it throws
+// away which octave a note was in and just asks "how much C, C#, D... energy
+// is present right now", which is what chord shapes are made of.
+function computeChroma(freqDb, sampleRate, fftSize) {
+  const chroma = new Float32Array(12);
+  const binHz = sampleRate / fftSize;
+  const minBin = Math.max(1, Math.floor(65 / binHz));   // ~C2
+  const maxBin = Math.min(freqDb.length - 1, Math.ceil(1050 / binHz)); // ~C6
+  for (let bin = minBin; bin <= maxBin; bin++) {
+    const db = freqDb[bin];
+    if (db < -85) continue; // below noise floor, skip
+    const freq = bin * binHz;
+    const midi = 69 + 12 * Math.log2(freq / 440);
+    const pc = ((Math.round(midi) % 12) + 12) % 12;
+    chroma[pc] += Math.pow(10, db / 20);
+  }
+  let max = 0;
+  for (let i = 0; i < 12; i++) if (chroma[i] > max) max = chroma[i];
+  if (max > 0) for (let i = 0; i < 12; i++) chroma[i] /= max;
+  return chroma;
+}
+
+// Template-matches a chroma vector against every root/quality combination
+// (12 roots x 9 shapes) and returns the best-scoring guess, or null if
+// nothing scores confidently enough (silence, noise, or too muddy/ambiguous
+// a mix to call - e.g. a full band recording rather than a clean instrument).
+function matchChord(chroma) {
+  const totalEnergy = chroma.reduce((a, b) => a + b, 0);
+  if (totalEnergy < 1.2) return null;
+
+  let best = null;
+  for (let root = 0; root < 12; root++) {
+    for (const q of CHORD_QUALITIES) {
+      let inSum = 0;
+      for (const iv of q.intervals) inSum += chroma[(root + iv) % 12];
+      const outSum = totalEnergy - inSum;
+      const outCount = 12 - q.intervals.length;
+      const score = (inSum / q.intervals.length) - 0.5 * (outSum / outCount);
+      if (!best || score > best.score) best = { root, suffix: q.suffix, score };
+    }
+  }
+  if (!best || best.score < 0.18) return null;
+  return { label: CHORD_ROOT_NAMES[best.root] + best.suffix, score: best.score };
+}
+
+// Listens to the microphone and tries to name the chord being played (e.g.
+// a guitar/piano nearby, or a song playing through the phone's own speaker),
+// calling onCapture(chordLabel) once a chord has held steady for a beat.
+// Note: this is picking a chord shape out of whatever the mic hears, using
+// the same rough technique real chord-ID apps use - it works best on a
+// single clear instrument (guitar, piano, ukulele) held near the phone, and
+// gets much less reliable on a full band mix with drums and vocals.
+function useChordListener(onCapture) {
+  const [isRecording, setIsRecording] = useState(false);
+  const [status, setStatus] = useState('');
+  const [current, setCurrent] = useState(null);
+  const [error, setError] = useState(null);
+  const streamRef = useRef(null);
+  const analyserRef = useRef(null);
+  const rafRef = useRef(null);
+  const bufRef = useRef(null);
+  const stableLabelRef = useRef(null);
+  const stableSinceRef = useRef(0);
+  const lastCapturedRef = useRef(null);
+  const onCaptureRef = useRef(onCapture);
+  onCaptureRef.current = onCapture;
+
+  const stop = useCallback(() => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+    analyserRef.current = null;
+    setIsRecording(false);
+    setStatus('');
+    setCurrent(null);
+  }, []);
+
+  const start = useCallback(async () => {
+    setError(null);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError("This browser doesn't support microphone access.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true }
+      });
+      streamRef.current = stream;
+      const ctx = getAudioCtx();
+      if (ctx.state === 'suspended') await ctx.resume();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 8192;
+      analyser.smoothingTimeConstant = 0.4;
+      source.connect(analyser);
+      analyserRef.current = analyser;
+      bufRef.current = new Float32Array(analyser.frequencyBinCount);
+      stableLabelRef.current = null;
+      lastCapturedRef.current = null;
+      setIsRecording(true);
+      setStatus('Listening\u2026');
+
+      const tick = () => {
+        const analyserNode = analyserRef.current;
+        if (!analyserNode) return;
+        analyserNode.getFloatFrequencyData(bufRef.current);
+        const chroma = computeChroma(bufRef.current, ctx.sampleRate, analyserNode.fftSize);
+        const chord = matchChord(chroma);
+        if (chord) {
+          setCurrent(chord.label);
+          if (stableLabelRef.current !== chord.label) {
+            stableLabelRef.current = chord.label;
+            stableSinceRef.current = performance.now();
+          } else if (performance.now() - stableSinceRef.current > 500 && lastCapturedRef.current !== chord.label) {
+            lastCapturedRef.current = chord.label;
+            setStatus('Heard ' + chord.label);
+            onCaptureRef.current(chord.label);
+          }
+        } else {
+          stableLabelRef.current = null;
+          lastCapturedRef.current = null;
+          setCurrent(null);
+          setStatus('Listening\u2026');
+        }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } catch (err) {
+      setError(
+        err && err.name === 'NotAllowedError'
+          ? 'Microphone access was blocked. Allow it in your browser\u2019s site settings and try again.'
+          : (err.message || 'Could not access the microphone.')
+      );
+      setIsRecording(false);
+    }
+  }, []);
+
+  useEffect(() => stop, [stop]);
+
+  const toggle = useCallback(() => {
+    if (isRecording) stop(); else start();
+  }, [isRecording, start, stop]);
+
+  return { isRecording, status, current, error, toggle };
+}
+
+function stopPlayback() {
+  playbackToken++;
+  if (playbackSchedulerId) {
+    clearInterval(playbackSchedulerId);
+    playbackSchedulerId = null;
+  }
+  playbackSchedulerFn = null;
+  activeAudioNodes.forEach(osc => {
+    try { osc.stop(); } catch (e) { /* already stopped */ }
+  });
+  activeAudioNodes = [];
+  if (playbackStopTimeout) {
+    clearTimeout(playbackStopTimeout);
+    playbackStopTimeout = null;
+  }
+  if (playbackRafId) {
+    cancelAnimationFrame(playbackRafId);
+    playbackRafId = null;
+  }
+  if (playbackProgressCb) {
+    playbackProgressCb(null);
+    playbackProgressCb = null;
+  }
+  if (playbackPaused && sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume();
+  }
+  playbackPaused = false;
+  playbackTickFn = null;
+  playbackFinishFn = null;
+  playbackEndTimestamp = null;
+  playbackRemainingMs = null;
+}
+
+// Pauses in place: freezes the audio clock (so scheduled notes hold their
+// position) and holds the "song finished" timer and progress loop so they
+// pick back up from the same spot on resume, rather than from wherever
+// wall-clock time would otherwise put them.
+function pausePlayback() {
+  if (playbackPaused || !sharedAudioCtx) return;
+  playbackPaused = true;
+  sharedAudioCtx.suspend();
+  if (playbackRafId) {
+    cancelAnimationFrame(playbackRafId);
+    playbackRafId = null;
+  }
+  if (playbackSchedulerId) {
+    clearInterval(playbackSchedulerId);
+    playbackSchedulerId = null;
+  }
+  if (playbackStopTimeout) {
+    clearTimeout(playbackStopTimeout);
+    playbackStopTimeout = null;
+  }
+  if (playbackEndTimestamp != null) {
+    playbackRemainingMs = Math.max(0, playbackEndTimestamp - Date.now());
+  }
+}
+
+function resumePlayback() {
+  if (!playbackPaused || !sharedAudioCtx) return;
+  playbackPaused = false;
+  sharedAudioCtx.resume();
+  if (playbackFinishFn && playbackRemainingMs != null) {
+    playbackEndTimestamp = Date.now() + playbackRemainingMs;
+    playbackStopTimeout = setTimeout(playbackFinishFn, playbackRemainingMs);
+    playbackRemainingMs = null;
+  }
+  if (playbackTickFn) {
+    playbackRafId = requestAnimationFrame(playbackTickFn);
+  }
+  if (playbackSchedulerFn) {
+    playbackSchedulerFn();
+    playbackSchedulerId = setInterval(playbackSchedulerFn, SCHEDULE_INTERVAL_MS);
+  }
+}
+
+// Builds a full timeline for one staff, including rests, so playback can
+// report exactly which measure/note is sounding at any given moment.
+function buildStaffSchedule(measures, staffKey) {
+  const items = [];
+  let cursor = 0;
+  measures.forEach((m, measureIndex) => {
+    const groups = m.staves[staffKey] || [];
+    let localCursor = cursor;
+    groups.forEach((g, groupIndex) => {
+      const durSec = g.main.durationQN || 1;
+      let freqs = null;
+      if (!g.main.rest) {
+        freqs = [midiToFreq(midiFromNote(g.main.step, g.main.accidental, g.main.octave))];
+        g.chord.forEach(c => {
+          if (!c.rest) freqs.push(midiToFreq(midiFromNote(c.step, c.accidental, c.octave)));
+        });
+        freqs = freqs.filter(f => isFinite(f) && f > 0);
+        if (!freqs.length) freqs = null;
+      }
+      items.push({ time: localCursor, dur: durSec, measureIndex, groupIndex, rest: !!g.main.rest, freqs, tied: !!g.main.tied });
+      localCursor += durSec;
+    });
+    cursor = Math.max(localCursor, cursor);
+  });
+  return { items, total: cursor };
+}
+
+// Finds the schedule item that should be "active" at the given elapsed
+// beat position (last item whose start time has passed).
+function activeScheduleItem(schedule, elapsedBeats) {
+  if (elapsedBeats < 0) return null;
+  let found = null;
+  for (let i = 0; i < schedule.items.length; i++) {
+    const it = schedule.items[i];
+    if (it.time <= elapsedBeats) found = it;
+    else break;
+  }
+  return found;
+}
+
+// onProgress, if given, is called with { treble: {measureIndex, groupIndex}|null,
+// bass: {...}|null } every time the currently-sounding note changes, and with
+// null once playback stops. This drives karaoke-style highlighting.
+function playPart(part, tempoBPM, onDone, onProgress) {
+  stopPlayback();
+  const ctx = getAudioCtx();
+  const myToken = ++playbackToken;
+  if (ctx.state === 'suspended') {
+    // Must actually wait for resume() to settle before reading ctx.currentTime
+    // or scheduling anything. If we schedule while still suspended, the
+    // computed start times can already be in the past by the time the
+    // context really starts running, and browsers will silently drop those
+    // notes (the note-highlighting keeps moving because it's driven by the
+    // same currentTime clock, which is why it can look like "notes move but
+    // no sound"). This isn't just an iOS Safari quirk - Chrome/Firefox can
+    // hit it too on a cold first playback.
+    const start = () => {
+      if (myToken !== playbackToken) return; // stopped/superseded while we were waiting
+      schedulePlayPart(ctx, part, tempoBPM, onDone, onProgress);
+    };
+    ctx.resume().then(start).catch(start);
+    return;
+  }
+  schedulePlayPart(ctx, part, tempoBPM, onDone, onProgress);
+}
+
+function schedulePlayPart(ctx, part, tempoBPM, onDone, onProgress) {
+  const quarterSec = 60 / (tempoBPM || 100);
+  const trebleSched = buildStaffSchedule(part.measures, '1');
+  const bassSched = buildStaffSchedule(part.measures, '2');
+  const totalBeats = Math.max(trebleSched.total, bassSched.total, 0.5);
+  const startAt = ctx.currentTime + 0.12;
+
+  // Build a flat, time-sorted list of playable notes up front (cheap: just
+  // numbers, no audio nodes yet), then hand them out to the audio graph a
+  // little at a time from the scheduler tick below.
+  const noteQueue = [];
+  let skippedNoFreq = 0;
+  let skippedBadTiming = 0;
+
+  // Processes one staff's items in order, merging "tied" continuation
+  // fragments (a single sustained note that got split purely so each
+  // measure shows the right note-shape) back into the note they continue,
+  // instead of re-triggering a fresh attack at every measure boundary.
+  const pushStaffItems = (items) => {
+    let lastNote = null;
+    items.forEach(ev => {
+      if (ev.rest || !ev.freqs) { if (!ev.rest) skippedNoFreq++; lastNote = null; return; }
+      const t0 = startAt + ev.time * quarterSec;
+      const durSec = ev.dur * quarterSec;
+      if (!isFinite(t0) || !isFinite(durSec) || durSec <= 0) { skippedBadTiming++; lastNote = null; return; }
+      if (ev.tied && lastNote) {
+        lastNote.durSec += durSec;
+        return;
+      }
+      let firstNote = null;
+      ev.freqs.forEach(freq => {
+        if (!isFinite(freq) || freq <= 0) { skippedBadTiming++; return; }
+        const note = { t0, durSec, freq };
+        noteQueue.push(note);
+        if (!firstNote) firstNote = note;
+      });
+      lastNote = firstNote;
+    });
+  };
+  pushStaffItems(trebleSched.items);
+  pushStaffItems(bassSched.items);
+  noteQueue.sort((a, b) => a.t0 - b.t0);
+
+  let queueIndex = 0;
+  let scheduledOscillators = 0;
+  let skippedError = 0;
+  let loggedDebug = false;
+
+  const schedulerTick = () => {
+    const horizon = ctx.currentTime + SCHEDULE_LOOKAHEAD_SEC;
+    while (queueIndex < noteQueue.length && noteQueue[queueIndex].t0 <= horizon) {
+      const { t0, durSec, freq } = noteQueue[queueIndex];
+      queueIndex++;
+      try {
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0, t0);
+        gain.gain.linearRampToValueAtTime(0.16, t0 + 0.015);
+        gain.gain.linearRampToValueAtTime(0.0001, t0 + Math.max(durSec * 0.9, 0.03));
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + Math.max(durSec, 0.05));
+        activeAudioNodes.push(osc);
+        scheduledOscillators++;
+      } catch (e) {
+        // Skip this one note rather than letting a single bad value
+        // (e.g. a non-finite time) silently cancel the rest of playback.
+        skippedError++;
+        console.warn('Skipped an unplayable note', e);
+      }
+    }
+    if (queueIndex >= noteQueue.length && playbackSchedulerId) {
+      clearInterval(playbackSchedulerId);
+      playbackSchedulerId = null;
+      playbackSchedulerFn = null;
+    }
+    if (!loggedDebug) {
+      loggedDebug = true;
+      console.log('[playback debug]', {
+        contextState: ctx.state,
+        sampleRate: ctx.sampleRate,
+        totalNotesQueued: noteQueue.length,
+        skippedNoFreq,
+        skippedBadTiming
+      });
+    }
+  };
+
+  playbackSchedulerFn = schedulerTick;
+  schedulerTick(); // schedule whatever's already due immediately
+  playbackSchedulerId = setInterval(schedulerTick, SCHEDULE_INTERVAL_MS);
+
+  if (typeof onProgress === 'function') {
+    playbackProgressCb = onProgress;
+    let lastKey = null;
+    playbackTickFn = () => {
+      const elapsedBeats = (ctx.currentTime - startAt) / quarterSec;
+      const t = activeScheduleItem(trebleSched, elapsedBeats);
+      const b = activeScheduleItem(bassSched, elapsedBeats);
+      const key = (t ? t.measureIndex + '.' + t.groupIndex : 'x') + '|' + (b ? b.measureIndex + '.' + b.groupIndex : 'x');
+      if (key !== lastKey) {
+        lastKey = key;
+        onProgress({
+          treble: t ? { measureIndex: t.measureIndex, groupIndex: t.groupIndex } : null,
+          bass: b ? { measureIndex: b.measureIndex, groupIndex: b.groupIndex } : null
+        });
+      }
+      playbackRafId = requestAnimationFrame(playbackTickFn);
+    };
+    playbackRafId = requestAnimationFrame(playbackTickFn);
+  }
+
+  const totalMs = (totalBeats * quarterSec + 0.3) * 1000;
+  playbackEndTimestamp = Date.now() + totalMs;
+  playbackFinishFn = () => {
+    activeAudioNodes = [];
+    playbackStopTimeout = null;
+    playbackEndTimestamp = null;
+    if (playbackSchedulerId) {
+      clearInterval(playbackSchedulerId);
+      playbackSchedulerId = null;
+    }
+    playbackSchedulerFn = null;
+    if (playbackRafId) {
+      cancelAnimationFrame(playbackRafId);
+      playbackRafId = null;
+    }
+    if (playbackProgressCb) {
+      playbackProgressCb(null);
+      playbackProgressCb = null;
+    }
+    playbackTickFn = null;
+    playbackFinishFn = null;
+    onDone && onDone();
+  };
+  playbackStopTimeout = setTimeout(playbackFinishFn, totalMs);
+}
+
+// Drives "Practice Mode": lets the user step through a song one measure at
+// a time, play just that measure, and optionally loop it on repeat, instead
+// of always playing the entire song.
+function usePracticeMode(part, tempoBPM) {
+  const [practiceMode, setPracticeModeState] = useState(false);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [repeatOn, setRepeatOn] = useState(false);
+  const [isPlaying, setIsPlayingState] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [rangeStart, setRangeStartState] = useState(0);
+  const [rangeEnd, setRangeEndState] = useState(Math.max(0, part.measures.length - 1));
+
+  const partRef = useRef(part);
+  const tempoRef = useRef(tempoBPM);
+  const repeatRef = useRef(repeatOn);
+  const indexRef = useRef(currentIndex);
+  const rangeStartRef = useRef(rangeStart);
+  const rangeEndRef = useRef(rangeEnd);
+  const rangeInitedRef = useRef(part.measures.length > 0);
+  partRef.current = part;
+  tempoRef.current = tempoBPM;
+  repeatRef.current = repeatOn;
+  indexRef.current = currentIndex;
+  rangeStartRef.current = rangeStart;
+  rangeEndRef.current = rangeEnd;
+
+  const total = part.measures.length;
+
+  // Keep currentIndex and the practice range in bounds as the song/part
+  // changes. The very first time a part with measures shows up, default
+  // the range to the whole song; after that, only clamp it if it no
+  // longer fits (so a custom range survives small edits/tempo changes).
+  useEffect(() => {
+    setCurrentIndex(i => Math.min(i, Math.max(0, total - 1)));
+    setRangeStartState(s => Math.min(s, Math.max(0, total - 1)));
+    setRangeEndState(e => {
+      if (!rangeInitedRef.current && total > 0) {
+        rangeInitedRef.current = true;
+        return total - 1;
+      }
+      return Math.min(e, Math.max(0, total - 1));
+    });
+  }, [total]);
+
+  useEffect(() => () => stopPlayback(), []);
+
+  const stop = useCallback(() => {
+    stopPlayback();
+    setIsPlayingState(false);
+    setProgress(null);
+  }, []);
+
+  // Plays sequentially from `fromIdx` through the end of the practice
+  // range, reporting progress in terms of real (whole-song) measure
+  // indices, and looping back to the start of the range on repeat.
+  const runFrom = useCallback((fromIdx) => {
+    const p = partRef.current;
+    const rs = rangeStartRef.current;
+    const re = rangeEndRef.current;
+    const from = Math.max(rs, Math.min(re, fromIdx));
+    const subMeasures = p.measures.slice(from, re + 1);
+    if (subMeasures.length === 0) { setIsPlayingState(false); return; }
+    setCurrentIndex(from);
+    const subPart = { ...p, measures: subMeasures };
+    playPart(subPart, tempoRef.current, () => {
+      if (repeatRef.current) {
+        runFrom(rangeStartRef.current);
+      } else {
+        setIsPlayingState(false);
+        setProgress(null);
+        setCurrentIndex(re);
+      }
+    }, (prog) => {
+      const remap = (pp) => pp ? { measureIndex: from + pp.measureIndex, groupIndex: pp.groupIndex } : null;
+      const t = remap(prog && prog.treble);
+      const b = remap(prog && prog.bass);
+      setProgress({ treble: t, bass: b });
+      const mi = t ? t.measureIndex : (b ? b.measureIndex : null);
+      if (mi !== null) setCurrentIndex(mi);
+    });
+  }, []);
+
+  const play = useCallback(() => {
+    stopPlayback();
+    setIsPlayingState(true);
+    runFrom(indexRef.current);
+  }, [runFrom]);
+
+  const togglePlay = () => { if (isPlaying) stop(); else play(); };
+
+  const selectMeasure = useCallback((idx) => {
+    stop();
+    setCurrentIndex(Math.max(rangeStartRef.current, Math.min(rangeEndRef.current, idx)));
+  }, [stop]);
+  const next = () => selectMeasure(currentIndex + 1);
+  const prev = () => selectMeasure(currentIndex - 1);
+  const toggleRepeat = () => setRepeatOn(r => !r);
+
+  // Sets the practice range. Callers pass 0-indexed start/end; values are
+  // clamped and swapped if given in the wrong order, current position is
+  // moved inside the new range, and playback is stopped.
+  const setRange = (start, end) => {
+    const maxIdx = Math.max(0, total - 1);
+    let s = Math.max(0, Math.min(maxIdx, Math.round(start)));
+    let e = Math.max(0, Math.min(maxIdx, Math.round(end)));
+    if (s > e) { const tmp = s; s = e; e = tmp; }
+    stop();
+    setRangeStartState(s);
+    setRangeEndState(e);
+    setCurrentIndex(i => Math.max(s, Math.min(e, i)));
+  };
+
+  const setPracticeMode = (on) => {
+    stop();
+    setPracticeModeState(on);
+  };
+
+  return {
+    practiceMode, setPracticeMode,
+    currentIndex, total,
+    rangeStart, rangeEnd, setRange,
+    repeatOn, toggleRepeat,
+    isPlaying, progress,
+    togglePlay, selectMeasure, next, prev, stop
+  };
+}
+
+function noteDurationKind(durationQN) {
+  const dq = durationQN || 1;
+  if (dq >= 4) return 'whole';
+  if (dq >= 2) return 'half';
+  return 'quarter';
+}
+
+function IconDownload() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{ verticalAlign: '-2px', marginRight: '5px' }}>
+      <path d="M8 1.5V10.5M8 10.5L4.5 7M8 10.5L11.5 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M2 12.5V13.5C2 13.7761 2.22386 14 2.5 14H13.5C13.7761 14 14 13.7761 14 13.5V12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+function IconUpload() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{ verticalAlign: '-2px', marginRight: '5px' }}>
+      <path d="M8 10.5V1.5M8 1.5L4.5 5M8 1.5L11.5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M2 12.5V13.5C2 13.7761 2.22386 14 2.5 14H13.5C13.7761 14 14 13.7761 14 13.5V12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+function IconTrash() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+      <path d="M2.5 4.5H13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M6 4.5V2.75C6 2.33579 6.33579 2 6.75 2H9.25C9.66421 2 10 2.33579 10 2.75V4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M3.5 4.5L4.1 13.1C4.13 13.6 4.55 14 5.05 14H10.95C11.45 14 11.87 13.6 11.9 13.1L12.5 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6.5 7V11.5M9.5 7V11.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+function IconEdit() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" style={{ verticalAlign: '-2px', marginRight: '5px' }}>
+      <path d="M11 2L14 5L5.5 13.5L2 14L2.5 10.5L11 2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconMic() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style={{ verticalAlign: '-2px', marginRight: '6px' }}>
+      <rect x="6" y="1.5" width="4" height="7.5" rx="2" fill="currentColor" />
+      <path d="M3.5 7.5C3.5 10 5.5 11.5 8 11.5C10.5 11.5 12.5 10 12.5 7.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+      <path d="M8 11.5V14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M5.5 14H10.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconSongs() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+      <path d="M9 17.5C9 18.8807 7.65685 20 6 20C4.34315 20 3 18.8807 3 17.5C3 16.1193 4.34315 15 6 15C7.65685 15 9 16.1193 9 17.5Z" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M21 15.5C21 16.8807 19.6569 18 18 18C16.3431 18 15 16.8807 15 15.5C15 14.1193 16.3431 13 18 13C19.6569 13 21 14.1193 21 15.5Z" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M9 17.5V5.5L21 3.5V15.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function IconLink() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+      <path d="M9.5 14.5L14.5 9.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M11 6.5L12.4 5.1C13.8 3.7 16 3.7 17.4 5.1C18.8 6.5 18.8 8.7 17.4 10.1L16 11.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M13 17.5L11.6 18.9C10.2 20.3 8 20.3 6.6 18.9C5.2 17.5 5.2 15.3 6.6 13.9L8 12.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+function IconSheet() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+      <path d="M4 3.5C4 3 4.4 2.5 5 2.5H19C19.6 2.5 20 3 20 3.5V20.5C20 21 19.6 21.5 19 21.5H5C4.4 21.5 4 21 4 20.5V3.5Z" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M7.5 9H16.5M7.5 13H16.5M7.5 17H13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+function Spinner({ small }) {
+  return <span className={"spinner" + (small ? " spinner-sm" : "")} role="status" aria-label="Loading" />;
+}
+function EmptyState({ icon, title, hint, action }) {
+  return (
+    <div className="empty-state">
+      {icon && <div className="empty-state-icon">{icon}</div>}
+      {title && <div className="empty-state-title">{title}</div>}
+      {hint && <div className="empty-state-hint">{hint}</div>}
+      {action && <div className="empty-state-action">{action}</div>}
+    </div>
+  );
+}
+function FloatingPlayer({ label, isPaused, onTogglePause, onStop }) {
+  return (
+    <div className="floating-player">
+      {label && <span className="floating-player-label">{label}</span>}
+      <div className="floating-player-controls">
+        <button
+          type="button"
+          className="floating-player-btn"
+          onClick={onTogglePause}
+          title={isPaused ? 'Resume' : 'Pause'}
+          aria-label={isPaused ? 'Resume playback' : 'Pause playback'}
+        >{isPaused ? '\u25B6' : '\u23F8'}</button>
+        <button
+          type="button"
+          className="floating-player-btn floating-player-stop"
+          onClick={onStop}
+          title="Stop"
+          aria-label="Stop playback"
+        >{'\u25A0'}</button>
+      </div>
+    </div>
+  );
+}
+
+function NoteheadShape({ kind }) {
+  if (kind === 'whole') {
+    return (
+      <svg width="21" height="13" viewBox="0 0 21 13" style={{ display: 'block', overflow: 'visible' }}>
+        <ellipse cx="10.5" cy="6.5" rx="8.8" ry="4.8" fill="none" stroke="currentColor" strokeWidth="1.9" />
+      </svg>
+    );
+  }
+  if (kind === 'half') {
+    return (
+      <svg width="16.5" height="13" viewBox="0 0 16.5 13" style={{ display: 'block', overflow: 'visible', transform: 'rotate(-20deg)' }}>
+        <ellipse cx="8.25" cy="6.5" rx="7" ry="4.5" fill="none" stroke="currentColor" strokeWidth="1.65" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="16.5" height="13" viewBox="0 0 16.5 13" style={{ display: 'block', overflow: 'visible', transform: 'rotate(-20deg)' }}>
+      <ellipse cx="8.25" cy="6.5" rx="7" ry="4.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+const Note = React.memo(function Note({ group, clef, showOctave, mode, isActive }) {
+  const style = group.main.rest ? {} : { top: topForHeight(group.main.height, clef) };
+  const isNotes = mode === 'notes';
+  const durKind = group.main.rest ? null : noteDurationKind(group.main.durationQN);
+  const hasStem = !group.main.rest && durKind !== 'whole';
+  return (
+    <div className={"group" + (isActive ? ' note-active' : '')}>
+      <div className="stem" style={{ height: hasStem ? (100 - parseFloat(style.top)) + '%' : 0 }} />
+      {group.main.rest ? (
+        <div className="note rest" style={{ top: '50%' }}>{'\u{1D13D}'}</div>
+      ) : isNotes ? (
+        <div className="note notehead-wrap" style={style}>
+          {group.main.accidental && <span className="accidental-mark">{group.main.accidental}</span>}
+          <span className="notehead-shape"><NoteheadShape kind={durKind} /></span>
+        </div>
+      ) : (
+        <div className="note" style={style}>
+          {group.main.step}{group.main.accidental}
+          {showOctave && <span className="oct">{group.main.octave}</span>}
+        </div>
+      )}
+      {group.chord.length > 0 && (
+        <div className="chordnotes">
+          {group.chord.filter(c => !c.rest).map((c, i) => c.step + c.accidental).join('\u00B7')}
+        </div>
+      )}
+      {group.lyric && (
+        <div className="lyric">
+          {group.lyric.text}{(group.lyric.syllabic === 'begin' || group.lyric.syllabic === 'middle') ? '-' : ''}
+        </div>
+      )}
+    </div>
+  );
+});
+
+const StaffRow = React.memo(function StaffRow({ groups, showOctave, clef, mode, activeIndex }) {
+  return (
+    <div className="clef-row">
+      <div className="clef-label">
+        <span className="clef-glyph">{clef === 'bass' ? '\u{1D122}' : '\u{1D11E}'}</span>
+      </div>
+      <div className={"staff staff-" + clef}>
+        <div className="staffline" style={{ top: '10%' }} />
+        <div className="staffline" style={{ top: '25%' }} />
+        <div className="staffline" style={{ top: '40%' }} />
+        <div className="staffline" style={{ top: '55%' }} />
+        <div className="staffline" style={{ top: '70%' }} />
+        {groups.length > 0 && (
+          <div style={{ display: 'flex', height: '100%', alignItems: 'stretch' }}>
+            {groups.map((g, i) => (
+              <Note key={i} group={g} clef={clef} showOctave={showOctave} mode={mode} isActive={i === activeIndex} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
+const Measure = React.memo(function Measure({ measure, rangeTreble, rangeBass, showOctave, hasBass, mode, isActiveMeasure, activeTrebleIndex, activeBassIndex, practiceSelectable, isPracticeSelected, isOutOfRange, measureIndex, onSelectMeasure }) {
+  const treble = measure.staves['1'] || [];
+  const bass = measure.staves['2'] || [];
+  const measureRef = useRef(null);
+  useEffect(() => {
+    if (isActiveMeasure && measureRef.current) {
+      measureRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
+  }, [isActiveMeasure]);
+  const className = "measure"
+    + (isActiveMeasure ? ' measure-active' : '')
+    + (isPracticeSelected ? ' practice-selected' : '')
+    + (practiceSelectable ? ' practice-selectable' : '')
+    + (isOutOfRange ? ' practice-out-of-range' : '');
+  const handleSelect = () => onSelectMeasure && onSelectMeasure(measureIndex);
+  return (
+    <div
+      className={className}
+      ref={measureRef}
+      onClick={practiceSelectable ? handleSelect : undefined}
+      title={practiceSelectable ? 'Tap to practice this measure' : undefined}
+      role={practiceSelectable ? 'button' : undefined}
+      tabIndex={practiceSelectable ? 0 : undefined}
+      onKeyDown={practiceSelectable ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelect(); }
+      } : undefined}
+    >
+      <span className="num">{measure.number}</span>
+      <div className="grand">
+        <StaffRow groups={treble} showOctave={showOctave} clef="treble" mode={mode} activeIndex={isActiveMeasure ? activeTrebleIndex : -1} />
+        {hasBass && <StaffRow groups={bass} showOctave={showOctave} clef="bass" mode={mode} activeIndex={isActiveMeasure ? activeBassIndex : -1} />}
+      </div>
+    </div>
+  );
+});
+
+function itemsForGroups(groups) {
+  return groups.map(g => {
+    if (g.main.rest) return 'rest';
+    let s = g.main.step + g.main.accidental + g.main.octave;
+    if (g.chord.length) {
+      s += '[' + g.chord.filter(c => !c.rest).map(c => c.step + c.accidental + c.octave).join(',') + ']';
+    }
+    if (g.lyric) s += '(' + g.lyric.text + (g.lyric.syllabic === 'begin' || g.lyric.syllabic === 'middle' ? '-' : '') + ')';
+    return s;
+  });
+}
+
+function buildExportText(part) {
+  let out = '';
+  part.measures.forEach(m => {
+    const treble = m.staves['1'] || [];
+    const bass = m.staves['2'] || [];
+    out += 'M' + m.number + ':\n';
+    out += '  Treble:  ' + (treble.length ? itemsForGroups(treble).join('  ') : '(rest)') + '\n';
+    if (part.hasBass) {
+      out += '  Bass:    ' + (bass.length ? itemsForGroups(bass).join('  ') : '(rest)') + '\n';
+    }
+  });
+  return out;
+}
+
+function pdfAccidental(a) {
+  if (a === '\u266F') return '#';
+  if (a === '\u266D') return 'b';
+  if (a === '\uD834\uDD2A') return 'x';
+  if (a === '\uD834\uDD2B') return 'bb';
+  return '';
+}
+
+function pdfNoteLabel(main, showOctave) {
+  if (main.rest) return 'rest';
+  return main.step + pdfAccidental(main.accidental) + (showOctave ? main.octave : '');
+}
+
+const PDF_SCALE = 0.9;
+
+function pdfDrawStaff(doc, x, yTop, width, groups, showOctave, staffHeight, clefLabel) {
+  doc.setDrawColor(150);
+  doc.setLineWidth(0.6);
+  for (let i = 0; i < 5; i++) {
+    const ly = yTop + staffHeight * (i / 4);
+    doc.line(x, ly, x + width, ly);
+  }
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(7 * PDF_SCALE);
+  doc.setTextColor(150);
+  doc.text(clefLabel, x - 4, yTop + staffHeight / 2 + 2, { align: 'right' });
+  doc.setTextColor(0);
+
+  if (!groups.length) return;
+  const bottomLineHeight = clefLabel === 'Bs' ? CLEF_BOTTOM_LINE_HEIGHT.bass : CLEF_BOTTOM_LINE_HEIGHT.treble;
+  const colWidth = width / groups.length;
+  groups.forEach((g, i) => {
+    const cx = x + colWidth * i + colWidth / 2;
+    let label = pdfNoteLabel(g.main, showOctave);
+    if (!g.main.rest && g.chord && g.chord.length) {
+      const extra = g.chord.filter(c => !c.rest).map(c => c.step + pdfAccidental(c.accidental)).join(',');
+      if (extra) label += '(' + extra + ')';
+    }
+    let cy;
+    if (g.main.rest) {
+      cy = yTop + staffHeight / 2;
+    } else {
+      // Whole staffHeight spans 8 diatonic steps (bottom line to top line).
+      cy = yTop + staffHeight - (g.main.height - bottomLineHeight) * (staffHeight / 8);
+    }
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9 * PDF_SCALE);
+    doc.text(label, cx, cy + 3, { align: 'center' });
+    if (g.lyric) {
+      const lyricText = g.lyric.text + ((g.lyric.syllabic === 'begin' || g.lyric.syllabic === 'middle') ? '-' : '');
+      doc.setFont('times', 'italic');
+      doc.setFontSize(8 * PDF_SCALE);
+      doc.text(lyricText, cx, yTop + staffHeight + 13, { align: 'center' });
+    }
+  });
+}
+
+function exportPartAsPdf(part, opts) {
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    throw new Error("The PDF library didn't load. Check your connection and try again.");
+  }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'pt', format: 'letter', orientation: 'landscape' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 40;
+  const marginTop = 62;
+  const marginBottom = 46;
+  const usableWidth = pageWidth - marginX * 2;
+  const perRow = 6;
+  const measureWidth = usableWidth / perRow;
+  const staffHeight = 46 * PDF_SCALE;
+  const staffGap = 16 * PDF_SCALE;
+  const lyricSpace = 16 * PDF_SCALE;
+  const numberSpace = 12 * PDF_SCALE;
+  const rowGap = 26 * PDF_SCALE;
+  const rowHeight = numberSpace + staffHeight + (part.hasBass ? (staffGap + staffHeight) : 0) + lyricSpace + rowGap;
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(18 * PDF_SCALE);
+  doc.text(opts.title || 'Untitled', marginX, 32);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9 * PDF_SCALE);
+  doc.setTextColor(120);
+  doc.text('Tempo: ' + (opts.tempoBPM || 100) + ' bpm', marginX, 46);
+  doc.setTextColor(0);
+
+  const rangeTreble = heightRangeForStaff(part, '1');
+  const rangeBass = heightRangeForStaff(part, '2');
+  let y = marginTop;
+
+  for (let i = 0; i < part.measures.length; i += perRow) {
+    if (y + rowHeight > pageHeight - marginBottom) {
+      doc.addPage();
+      y = marginTop;
+    }
+    const chunk = part.measures.slice(i, i + perRow);
+    chunk.forEach((m, colIdx) => {
+      const x = marginX + colIdx * measureWidth;
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(8 * PDF_SCALE);
+      doc.setTextColor(140);
+      doc.text('m.' + m.number, x, y);
+      doc.setTextColor(0);
+      const staffX = x + 12;
+      const staffW = measureWidth - 20;
+      pdfDrawStaff(doc, staffX, y + numberSpace, staffW, m.staves['1'] || [], opts.showOctave, staffHeight, 'Tr');
+      if (part.hasBass) {
+        pdfDrawStaff(doc, staffX, y + numberSpace + staffHeight + staffGap, staffW, m.staves['2'] || [], opts.showOctave, staffHeight, 'Bs');
+      }
+    });
+    y += rowHeight;
+  }
+
+  doc.save((opts.fileBaseName || 'song') + '.pdf');
+}
+
+let composerIdCounter = 0;
+function nextComposerId() {
+  composerIdCounter += 1;
+  return 'c' + composerIdCounter;
+}
+
+function makeComposerNote() {
+  return { id: nextComposerId(), rest: false, step: 'C', accidental: '', octave: 4, lyric: '', durationQN: 1 };
+}
+
+function makeComposerMeasure(number) {
+  return { id: nextComposerId(), number: String(number), treble: [makeComposerNote()], bass: [] };
+}
+
+function composerNoteToGroup(n) {
+  const lyric = n.lyric ? { text: n.lyric, syllabic: 'single' } : null;
+  const durationQN = n.durationQN || 1;
+  if (n.rest) return { main: { rest: true, durationQN }, chord: [], lyric };
+  const stepIndex = STEP_ORDER.indexOf(n.step);
+  const octave = Number(n.octave) || 0;
+  return {
+    main: { rest: false, step: n.step, accidental: n.accidental, octave, height: octave * 7 + stepIndex, durationQN },
+    chord: [],
+    lyric
+  };
+}
+
+function groupToComposerNote(g) {
+  const lyric = g.lyric ? g.lyric.text : '';
+  const durationQN = g.main.durationQN || 1;
+  if (g.main.rest) {
+    return { id: nextComposerId(), rest: true, step: 'C', accidental: '', octave: 4, lyric, durationQN };
+  }
+  return {
+    id: nextComposerId(),
+    rest: false,
+    step: g.main.step,
+    accidental: g.main.accidental || '',
+    octave: g.main.octave,
+    lyric,
+    durationQN
+  };
+}
+
+function partToComposerMeasures(part) {
+  return part.measures.map((m, i) => ({
+    id: nextComposerId(),
+    number: String(m.number != null && m.number !== '' ? m.number : i + 1),
+    treble: (m.staves['1'] || []).map(groupToComposerNote),
+    bass: (m.staves['2'] || []).map(groupToComposerNote)
+  }));
+}
+
+function composerToPart(measures, tempoBPM) {
+  const converted = measures.map(m => ({
+    number: m.number,
+    staves: {
+      '1': m.treble.map(composerNoteToGroup),
+      '2': m.bass.map(composerNoteToGroup)
+    }
+  }));
+  const hasBass = converted.some(m => m.staves['2'].length > 0);
+  return { measures: converted, hasBass, tempoBPM: tempoBPM || 100 };
+}
+
+const LS_PREFIX = 'melodySpelledOut:songs:';
+
+function localStorageWorks() {
+  try {
+    const testKey = '__mso_test__';
+    window.localStorage.setItem(testKey, '1');
+    window.localStorage.removeItem(testKey);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function getStorageBackend() {
+  return localStorageWorks() ? 'local' : null;
+}
+
+async function saveSongToLibrary(song) {
+  if (getStorageBackend() !== 'local') {
+    throw new Error("Saving isn't available in this browser (local storage is blocked or disabled).");
+  }
+  try {
+    window.localStorage.setItem(LS_PREFIX + song.id, JSON.stringify(song));
+  } catch (e) {
+    throw new Error('Could not save this song. Your browser storage may be full or disabled.');
+  }
+}
+
+async function listSavedSongs() {
+  if (getStorageBackend() !== 'local') {
+    throw new Error("Saved songs aren't available in this browser (local storage is blocked or disabled).");
+  }
+  const songs = [];
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key && key.indexOf(LS_PREFIX) === 0) {
+        try {
+          songs.push(JSON.parse(window.localStorage.getItem(key)));
+        } catch (e) { /* skip unreadable entries */ }
+      }
+    }
+  } catch (e) {
+    throw new Error("Couldn't read saved songs from this browser.");
+  }
+  songs.sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
+  return songs;
+}
+
+async function deleteSavedSong(id) {
+  if (getStorageBackend() !== 'local') {
+    throw new Error("Saving isn't available in this browser (local storage is blocked or disabled).");
+  }
+  try {
+    window.localStorage.removeItem(LS_PREFIX + id);
+  } catch (e) {
+    throw new Error('Could not delete this song.');
+  }
+}
+
+function downloadJSONFile(data, fileBaseName) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (fileBaseName || 'export') + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportLibraryToJSON() {
+  const songs = await listSavedSongs();
+  const linkSites = loadLinkSites();
+  const payload = {
+    type: 'melodySpelledOutLibrary',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    songs,
+    linkSites
+  };
+  downloadJSONFile(payload, 'melody-spelled-out-library');
+  return songs.length;
+}
+
+async function importLibraryFromJSONFile(file) {
+  let text;
+  try {
+    text = await file.text();
+  } catch (e) {
+    throw new Error('Could not read that file.');
+  }
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    throw new Error("That file isn't valid JSON.");
+  }
+  const songs = Array.isArray(data) ? data : Array.isArray(data.songs) ? data.songs : null;
+  if (!songs) {
+    throw new Error("That JSON doesn't look like a song library export.");
+  }
+  let imported = 0;
+  for (const song of songs) {
+    if (!song || typeof song !== 'object') continue;
+    const id = song.id || ('song_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+    await saveSongToLibrary({
+      id,
+      name: song.name || 'Untitled song',
+      measures: song.measures || [],
+      tempo: song.tempo || 100,
+      savedAt: song.savedAt || new Date().toISOString()
+    });
+    imported += 1;
+  }
+  if (data && Array.isArray(data.linkSites)) {
+    saveLinkSites(data.linkSites);
+  }
+  return imported;
+}
+
+const LS_LINKS_KEY = 'melodySpelledOut:sheetMusicLinks';
+
+const DEFAULT_LINK_SITES = [
+  { id: 'default_openscore', name: 'OpenScore', url: 'https://openscore.cc', note: 'Crowdsourced public-domain engravings, MusicXML-native.' },
+  { id: 'default_imslp', name: 'IMSLP / Petrucci Music Library', url: 'https://imslp.org', note: 'Huge public-domain library; scores are scans (PDF), not MusicXML.' },
+  { id: 'default_musescore', name: 'MuseScore.com', url: 'https://musescore.com', note: 'Community scores; many free ones offer .mxl or .mid download.' },
+  { id: 'default_cpdl', name: 'Choral Public Domain Library (CPDL)', url: 'https://www.cpdl.org', note: 'Public-domain choral music.' },
+  { id: 'default_gutenberg', name: 'Project Gutenberg', url: 'https://www.gutenberg.org', note: 'Public-domain texts; includes some sheet music scores.' },
+  { id: 'default_mutopia', name: 'Mutopia Project', url: 'https://www.mutopiaproject.org', note: 'Public-domain sheet music, some with MusicXML source.' },
+  { id: 'default_musicxml_official', name: 'MusicXML Official Library', url: 'https://www.musicxml.com/music-in-musicxml', note: 'Sample and reference scores in native MusicXML.' },
+  { id: 'default_easypiano', name: 'EasyPiano.cz', url: 'https://www.easypiano.cz', note: 'Offers some free MusicXML downloads.' },
+  { id: 'default_8notes', name: '8notes', url: 'https://www.8notes.com', note: 'Free arrangements across instruments and levels; some exportable.' },
+  { id: 'default_freescores', name: 'Free-scores.com', url: 'https://www.free-scores.com', note: 'Large collection; some scores include MusicXML files.' },
+  { id: 'default_bitmidi', name: 'BitMidi', url: 'https://bitmidi.com', note: 'One of the largest free .mid libraries; instant in-browser playback before download.' },
+  { id: 'default_pianomidi', name: 'Piano-midi.de', url: 'http://www.piano-midi.de', note: 'Bernd Krueger\u2019s well-known classical piano performance MIDI archive.' },
+  { id: 'default_kunstderfuge', name: 'Kunst der Fuge', url: 'https://www.kunstderfuge.com', note: 'One of the largest classical MIDI archives; complete piano works by major composers.' },
+  { id: 'default_freemidi', name: 'FreeMidi.org', url: 'https://freemidi.org', note: 'Free .mid downloads browsable by artist, genre, or top downloads.' },
+  { id: 'default_vgmusic', name: 'VGMusic.com', url: 'https://www.vgmusic.com', note: 'Long-running archive of video game piano/instrument MIDI arrangements.' },
+  { id: 'default_midiworld', name: 'MidiWorld.com', url: 'https://www.midiworld.com', note: 'Free MIDI across classical, pop, and rap, organized by genre.' },
+  { id: 'default_classicalarchives', name: 'Classical Archives', url: 'https://www.classicalarchives.com', note: 'One of the biggest classical MIDI/MP3 collections online (limited free downloads/day).' }
+];
+
+function loadLinkSites() {
+  if (!localStorageWorks()) return DEFAULT_LINK_SITES;
+  try {
+    const raw = window.localStorage.getItem(LS_LINKS_KEY);
+    if (!raw) return DEFAULT_LINK_SITES;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return DEFAULT_LINK_SITES;
+    const existingIds = new Set(parsed.map(s => s.id));
+    const missingDefaults = DEFAULT_LINK_SITES.filter(s => !existingIds.has(s.id));
+    return missingDefaults.length ? [...parsed, ...missingDefaults] : parsed;
+  } catch (e) {
+    return DEFAULT_LINK_SITES;
+  }
+}
+
+function saveLinkSites(list) {
+  if (!localStorageWorks()) return;
+  try {
+    window.localStorage.setItem(LS_LINKS_KEY, JSON.stringify(list));
+  } catch (e) { /* storage full or blocked; silently skip */ }
+}
+
+const ACCIDENTAL_OPTIONS = [
+  { value: '', label: 'natural' },
+  { value: '\u266F', label: '\u266F sharp' },
+  { value: '\u266D', label: '\u266D flat' }
+];
+
+function NotePill({ note, onChange, onRemove }) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (expanded) {
+    return (
+      <div className="note-editor-chip">
+        <label className="chip-rest">
+          <input
+            type="checkbox"
+            checked={note.rest}
+            onChange={(e) => onChange({ rest: e.target.checked })}
+          />
+          rest
+        </label>
+        {!note.rest && (
+          <React.Fragment>
+            <select value={note.step} onChange={(e) => onChange({ step: e.target.value })}>
+              {STEP_ORDER.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <select value={note.accidental} onChange={(e) => onChange({ accidental: e.target.value })}>
+              {ACCIDENTAL_OPTIONS.map(a => <option key={a.label} value={a.value}>{a.label}</option>)}
+            </select>
+            <input
+              type="number"
+              value={note.octave}
+              min={0}
+              max={9}
+              onChange={(e) => onChange({ octave: e.target.value })}
+            />
+          </React.Fragment>
+        )}
+        <input
+          type="text"
+          placeholder="lyric"
+          value={note.lyric}
+          onChange={(e) => onChange({ lyric: e.target.value })}
+        />
+        <button type="button" className="chip-remove" onClick={onRemove} title="Delete note"><IconTrash /></button>
+        <button type="button" className="chip-done" onClick={() => setExpanded(false)}>Done</button>
+      </div>
+    );
+  }
+
+  const label = note.rest ? '\u{1D13D}' : (note.step + note.accidental + note.octave);
+  return (
+    <button type="button" className="note-pill" onClick={() => setExpanded(true)}>
+      <span>{label}</span>
+      {note.lyric && <span className="pill-lyric">{note.lyric}</span>}
+    </button>
+  );
+}
+
+function ComposerMeasureEditor({ measure, padAccidental, padOctave, showBass, onUpdateMeasure, onRemoveMeasure }) {
+  const updateNote = (staffKey, noteId, changes) => {
+    const updated = measure[staffKey].map(n => n.id === noteId ? { ...n, ...changes } : n);
+    onUpdateMeasure({ ...measure, [staffKey]: updated });
+  };
+  const addNote = (staffKey, opts) => {
+    const base = makeComposerNote();
+    const note = opts.rest ? { ...base, rest: true } : { ...base, step: opts.step, accidental: padAccidental, octave: padOctave };
+    onUpdateMeasure({ ...measure, [staffKey]: [...measure[staffKey], note] });
+  };
+  const removeNote = (staffKey, noteId) => {
+    onUpdateMeasure({ ...measure, [staffKey]: measure[staffKey].filter(n => n.id !== noteId) });
+  };
+
+  return (
+    <div className="composer-measure">
+      <div className="composer-measure-head">
+        <input
+          className="measure-number-input"
+          type="text"
+          value={measure.number}
+          onChange={(e) => onUpdateMeasure({ ...measure, number: e.target.value })}
+        />
+        <button type="button" className="chip-remove" onClick={onRemoveMeasure} title="Remove measure"><IconTrash /></button>
+      </div>
+
+      <div className="composer-staff-label">Treble</div>
+      {measure.treble.length > 0 && (
+        <div className="note-pill-row">
+          {measure.treble.map(n => (
+            <NotePill
+              key={n.id}
+              note={n}
+              onChange={(changes) => updateNote('treble', n.id, changes)}
+              onRemove={() => removeNote('treble', n.id)}
+            />
+          ))}
+        </div>
+      )}
+      <div className="letter-btn-row">
+        {STEP_ORDER.map(s => (
+          <button key={s} type="button" className="letter-btn" onClick={() => addNote('treble', { step: s })}>{s}</button>
+        ))}
+        <button type="button" className="rest-btn" onClick={() => addNote('treble', { rest: true })}>rest</button>
+      </div>
+
+      {showBass && (
+        <React.Fragment>
+          <div className="composer-staff-label">Bass</div>
+          {measure.bass.length > 0 && (
+            <div className="note-pill-row">
+              {measure.bass.map(n => (
+                <NotePill
+                  key={n.id}
+                  note={n}
+                  onChange={(changes) => updateNote('bass', n.id, changes)}
+                  onRemove={() => removeNote('bass', n.id)}
+                />
+              ))}
+            </div>
+          )}
+          <div className="letter-btn-row">
+            {STEP_ORDER.map(s => (
+              <button key={s} type="button" className="letter-btn" onClick={() => addNote('bass', { step: s })}>{s}</button>
+            ))}
+            <button type="button" className="rest-btn" onClick={() => addNote('bass', { rest: true })}>rest</button>
+          </div>
+        </React.Fragment>
+      )}
+    </div>
+  );
+}
+
+function Composer({ initialMeasures, initialTempo, initialName, initialId }) {
+  const [measures, setMeasures] = useState(() => (initialMeasures && initialMeasures.length) ? initialMeasures : [makeComposerMeasure(1)]);
+  const [songName, setSongName] = useState(initialName || '');
+  const [songId, setSongId] = useState(initialId || null);
+  const [mode, setMode] = useState('letters');
+  const [showOctave, setShowOctave] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [playProgress, setPlayProgress] = useState(null);
+  const [tempo, setTempo] = useState(initialTempo || 100);
+  const [saveState, setSaveState] = useState('idle');
+  const [saveError, setSaveError] = useState(null);
+  const [pdfError, setPdfError] = useState(null);
+  const [padAccidental, setPadAccidental] = useState('');
+  const [padOctave, setPadOctave] = useState(4);
+  const [showBass, setShowBass] = useState(() => measures.some(m => m.bass && m.bass.length > 0));
+  const [recordTarget, setRecordTarget] = useState('treble');
+
+  // Undo/redo history for the measures being edited/created.
+  const [history, setHistory] = useState({ past: [], future: [] });
+
+  const commitMeasures = (next) => {
+    setHistory(h => ({ past: [...h.past, measures].slice(-50), future: [] }));
+    setMeasures(next);
+  };
+
+  const undo = () => {
+    if (!history.past.length) return;
+    const previous = history.past[history.past.length - 1];
+    setHistory({ past: history.past.slice(0, -1), future: [measures, ...history.future].slice(0, 50) });
+    setMeasures(previous);
+  };
+
+  const redo = () => {
+    if (!history.future.length) return;
+    const nextMeasures = history.future[0];
+    setHistory({ past: [...history.past, measures].slice(-50), future: history.future.slice(1) });
+    setMeasures(nextMeasures);
+  };
+
+  useEffect(() => {
+    const handleKeydown = (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', handleKeydown);
+    return () => window.removeEventListener('keydown', handleKeydown);
+  }, [history, measures]);
+
+  const handleNoteCaptured = (note) => {
+    const base = measures.length ? measures : [makeComposerMeasure(1)];
+    const lastIdx = base.length - 1;
+    const last = base[lastIdx];
+    const newNote = { ...makeComposerNote(), step: note.step, accidental: note.accidental, octave: note.octave };
+    const updated = { ...last, [recordTarget]: [...last[recordTarget], newNote] };
+    commitMeasures(base.map((m, i) => i === lastIdx ? updated : m));
+  };
+
+  const mic = useMicRecorder(handleNoteCaptured);
+
+  const [chordLog, setChordLog] = useState([]);
+  const [chordCopied, setChordCopied] = useState(false);
+  const handleChordCaptured = (label) => {
+    setChordLog(log => [...log, { id: nextComposerId(), label }].slice(-40));
+  };
+  const chordMic = useChordListener(handleChordCaptured);
+
+  const handleMicToggle = () => {
+    if (chordMic.isRecording) chordMic.toggle();
+    mic.toggle();
+  };
+  const handleChordMicToggle = () => {
+    if (mic.isRecording) mic.toggle();
+    chordMic.toggle();
+  };
+  const addChordToSong = (label) => {
+    const base = measures.length ? measures : [makeComposerMeasure(1)];
+    const lastIdx = base.length - 1;
+    const last = base[lastIdx];
+    if (!last.treble.length) return;
+    const noteIdx = last.treble.length - 1;
+    const updatedTreble = last.treble.map((n, i) => i === noteIdx ? { ...n, lyric: label } : n);
+    commitMeasures(base.map((m, i) => i === lastIdx ? { ...m, treble: updatedTreble } : m));
+  };
+  const handleCopyChords = () => {
+    if (!chordLog.length) return;
+    navigator.clipboard.writeText(chordLog.map(c => c.label).join('  -  ')).then(() => {
+      setChordCopied(true);
+      setTimeout(() => setChordCopied(false), 1800);
+    });
+  };
+
+  useEffect(() => {
+    return () => stopPlayback();
+  }, []);
+
+  const updateMeasure = (index, updated) => {
+    commitMeasures(measures.map((m, i) => i === index ? updated : m));
+  };
+  const removeMeasure = (index) => {
+    commitMeasures(measures.filter((_, i) => i !== index));
+  };
+  const addMeasure = () => {
+    commitMeasures([...measures, makeComposerMeasure(measures.length + 1)]);
+  };
+  const startNewSong = () => {
+    stopPlayback();
+    setIsPlaying(false);
+    setIsPaused(false);
+    setPlayProgress(null);
+    if (mic.isRecording) mic.toggle();
+    if (chordMic.isRecording) chordMic.toggle();
+    setMeasures([makeComposerMeasure(1)]);
+    setHistory({ past: [], future: [] });
+    setSongName('');
+    setSongId(null);
+    setPadAccidental('');
+    setPadOctave(4);
+    setShowBass(false);
+  };
+
+  const part = useMemo(() => composerToPart(measures, tempo), [measures, tempo]);
+  const rangeTreble = useMemo(() => heightRangeForStaff(part, '1'), [part]);
+  const rangeBass = useMemo(() => heightRangeForStaff(part, '2'), [part]);
+  const totalNotes = useMemo(() => part.measures.reduce((acc, m) => acc + m.staves['1'].length + m.staves['2'].length, 0), [part]);
+
+  const practice = usePracticeMode(part, tempo);
+  const activeProgress = practice.practiceMode ? practice.progress : playProgress;
+
+  const handlePlayToggle = () => {
+    if (isPlaying) {
+      stopPlayback();
+      setIsPlaying(false);
+      setIsPaused(false);
+      setPlayProgress(null);
+    } else {
+      if (mic.isRecording) mic.toggle();
+      if (chordMic.isRecording) chordMic.toggle();
+      practice.stop();
+      playPart(part, tempo, () => { setIsPlaying(false); setIsPaused(false); setPlayProgress(null); }, (progress) => setPlayProgress(progress));
+      setIsPlaying(true);
+      setIsPaused(false);
+    }
+  };
+
+  const handleFloatingPauseToggle = () => {
+    if (isPaused) { resumePlayback(); setIsPaused(false); }
+    else { pausePlayback(); setIsPaused(true); }
+  };
+
+  const handleFloatingStop = () => {
+    stopPlayback();
+    setIsPlaying(false);
+    setIsPaused(false);
+    setPlayProgress(null);
+  };
+
+  const handleTogglePracticeMode = (on) => {
+    stopPlayback();
+    setIsPlaying(false);
+    setIsPaused(false);
+    setPlayProgress(null);
+    practice.setPracticeMode(on);
+  };
+
+  const handleCopy = () => {
+    const text = buildExportText(part);
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  const handleDownloadPdf = () => {
+    setPdfError(null);
+    try {
+      exportPartAsPdf(part, {
+        title: songName.trim() || 'Untitled song',
+        tempoBPM: tempo,
+        showOctave,
+        fileBaseName: (songName.trim() || 'my-song').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'my-song'
+      });
+    } catch (err) {
+      setPdfError(err.message || 'Could not create the PDF.');
+    }
+  };
+
+  const handleSave = async () => {
+    setSaveError(null);
+    setSaveState('saving');
+    const id = songId || ('song_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+    const song = {
+      id,
+      name: songName.trim() || 'Untitled song',
+      measures,
+      tempo,
+      savedAt: new Date().toISOString()
+    };
+    try {
+      await saveSongToLibrary(song);
+      setSongId(id);
+      setSaveState('saved');
+      setTimeout(() => setSaveState('idle'), 1800);
+    } catch (err) {
+      setSaveError(err.message || 'Could not save this song.');
+      setSaveState('idle');
+    }
+  };
+
+  const handleSaveAsNew = async () => {
+    setSaveError(null);
+    setSaveState('saving');
+    const id = 'song_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const song = {
+      id,
+      name: songName.trim() || 'Untitled song',
+      measures,
+      tempo,
+      savedAt: new Date().toISOString()
+    };
+    try {
+      await saveSongToLibrary(song);
+      setSongId(id);
+      setSaveState('saved');
+      setTimeout(() => setSaveState('idle'), 1800);
+    } catch (err) {
+      setSaveError(err.message || 'Could not save this song.');
+      setSaveState('idle');
+    }
+  };
+
+  return (
+    <div>
+      {isPlaying && !practice.practiceMode && (
+        <FloatingPlayer
+          label={songName || 'Untitled song'}
+          isPaused={isPaused}
+          onTogglePause={handleFloatingPauseToggle}
+          onStop={handleFloatingStop}
+        />
+      )}
+      <div className="sub composer-intro">
+        Pick an accidental and octave, then tap letters to add notes &mdash; or hit Record and sing/hum instead. Tap any note to fix it or delete it.
+      </div>
+
+      <div className="song-name-row">
+        <input
+          type="text"
+          className="song-name-input"
+          placeholder="Song name"
+          value={songName}
+          onChange={(e) => setSongName(e.target.value)}
+        />
+        <button type="button" className="primary" onClick={handleSave} disabled={saveState === 'saving'}>
+          {saveState === 'saved'
+            ? (songId ? 'Changes saved' : 'Saved to My Songs')
+            : saveState === 'saving'
+              ? 'Saving\u2026'
+              : (songId ? 'Save changes' : 'Save to My Songs')}
+        </button>
+        {songId && (
+          <button type="button" className="ghost" onClick={handleSaveAsNew} disabled={saveState === 'saving'}>
+            Save as new song
+          </button>
+        )}
+        <button type="button" className="ghost" onClick={startNewSong}>New song</button>
+        <div className="undo-redo-row">
+          <button type="button" className="ghost" onClick={undo} disabled={!history.past.length} title="Undo">{'\u21B6'} Undo</button>
+          <button type="button" className="ghost" onClick={redo} disabled={!history.future.length} title="Redo">{'\u21B7'} Redo</button>
+        </div>
+      </div>
+      {saveError && <div className="error">{saveError}</div>}
+
+      <div className="note-pad">
+        <div>
+          <div className="note-pad-label">Accidental</div>
+          <div className="accidental-toggle">
+            <button type="button" className={"accidental-btn" + (padAccidental === '\u266D' ? ' active' : '')} onClick={() => setPadAccidental('\u266D')}>{'\u266D'}</button>
+            <button type="button" className={"accidental-btn" + (padAccidental === '' ? ' active' : '')} onClick={() => setPadAccidental('')}>{'\u266E'}</button>
+            <button type="button" className={"accidental-btn" + (padAccidental === '\u266F' ? ' active' : '')} onClick={() => setPadAccidental('\u266F')}>{'\u266F'}</button>
+          </div>
+        </div>
+        <div>
+          <div className="note-pad-label">Octave</div>
+          <div className="octave-stepper">
+            <button type="button" onClick={() => setPadOctave(o => Math.max(0, o - 1))}>&minus;</button>
+            <span>{padOctave}</span>
+            <button type="button" onClick={() => setPadOctave(o => Math.min(9, o + 1))}>+</button>
+          </div>
+        </div>
+        <label className="toggle bass-toggle-row">
+          <input type="checkbox" checked={showBass} onChange={(e) => setShowBass(e.target.checked)} />
+          Add a bass line
+        </label>
+        <div>
+          <div className="note-pad-label">Microphone</div>
+          <div className="mic-record">
+            <div className="mic-record-row">
+              <button
+                type="button"
+                className={"ghost mic-btn" + (mic.isRecording ? ' recording' : '')}
+                onClick={handleMicToggle}
+              >
+                {mic.isRecording ? (<React.Fragment><span className="mic-dot"></span>Stop</React.Fragment>) : (<React.Fragment><IconMic />Record</React.Fragment>)}
+              </button>
+              {showBass && (
+                <div className="mic-target-toggle">
+                  <button type="button" className={"mic-target-btn" + (recordTarget === 'treble' ? ' active' : '')} onClick={() => setRecordTarget('treble')}>Treble</button>
+                  <button type="button" className={"mic-target-btn" + (recordTarget === 'bass' ? ' active' : '')} onClick={() => setRecordTarget('bass')}>Bass</button>
+                </div>
+              )}
+            </div>
+            {mic.isRecording
+              ? <div className="mic-status">{mic.status || 'Listening\u2026'} &mdash; adds notes to the last measure</div>
+              : <div className="mic-status">Sing or hum near your mic; each new pitch is added as a note.</div>}
+            {mic.error && <div className="mic-status mic-error">{mic.error}</div>}
+          </div>
+        </div>
+      </div>
+
+      <div className="chord-listener">
+        <div className="chord-listener-head">
+          <div>
+            <div className="note-pad-label">Chord listener</div>
+            <div className="mic-status">
+              Hold your phone near speakers (e.g. a song playing on YouTube) or an instrument &mdash; it'll guess the chord being played. Works best on a single clear instrument (guitar/piano); a full band mix with drums and vocals is much harder to read accurately.
+            </div>
+          </div>
+          <button
+            type="button"
+            className={"ghost mic-btn" + (chordMic.isRecording ? ' recording' : '')}
+            onClick={handleChordMicToggle}
+          >
+            {chordMic.isRecording ? (<React.Fragment><span className="mic-dot"></span>Stop</React.Fragment>) : (<React.Fragment><IconMic />Listen for chords</React.Fragment>)}
+          </button>
+        </div>
+
+        {chordMic.isRecording && (
+          <div className="chord-live">
+            {chordMic.current ? chordMic.current : <span className="chord-live-empty">Listening&hellip;</span>}
+          </div>
+        )}
+        {chordMic.error && <div className="mic-status mic-error">{chordMic.error}</div>}
+
+        {chordLog.length > 0 && (
+          <div className="chord-log">
+            <div className="chord-log-head">
+              <span className="note-pad-label">Heard so far</span>
+              <div className="chord-log-actions">
+                <button type="button" className="chip-done" onClick={handleCopyChords}>{chordCopied ? 'Copied!' : 'Copy all'}</button>
+                <button type="button" className="chip-done" onClick={() => setChordLog([])}>Clear</button>
+              </div>
+            </div>
+            <div className="chord-chip-row">
+              {chordLog.map(c => (
+                <div key={c.id} className="chord-chip">
+                  <span>{c.label}</span>
+                  <button type="button" title="Add as lyric under the last note" onClick={() => addChordToSong(c.label)}>+</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {measures.map((m, i) => (
+        <ComposerMeasureEditor
+          key={m.id}
+          measure={m}
+          padAccidental={padAccidental}
+          padOctave={padOctave}
+          showBass={showBass}
+          onUpdateMeasure={(updated) => updateMeasure(i, updated)}
+          onRemoveMeasure={() => removeMeasure(i)}
+        />
+      ))}
+
+      <button type="button" className="ghost add-measure-btn" onClick={addMeasure}>+ Add measure</button>
+
+      <div className="controls composer-controls">
+        <div className="field">
+          <label>Display</label>
+          <div className="mode-switch">
+            <button
+              type="button"
+              className={"mode-btn" + (mode === 'letters' ? ' active' : '')}
+              onClick={() => setMode('letters')}
+            >Letters</button>
+            <button
+              type="button"
+              className={"mode-btn" + (mode === 'notes' ? ' active' : '')}
+              onClick={() => setMode('notes')}
+            >Notes</button>
+          </div>
+        </div>
+        {mode === 'letters' && (
+          <label className="toggle">
+            <input type="checkbox" checked={showOctave} onChange={(e) => setShowOctave(e.target.checked)} />
+            Show octave numbers
+          </label>
+        )}
+        <div className="field">
+          <label>Tempo</label>
+          <div className="tempo-input">
+            <input
+              type="number"
+              min="20"
+              max="300"
+              value={tempo}
+              onChange={(e) => setTempo(Number(e.target.value) || 100)}
+            />
+            <span>bpm</span>
+          </div>
+        </div>
+        <div className="field">
+          <label>Playback</label>
+          <div className="mode-switch">
+            <button
+              type="button"
+              className={"mode-btn" + (!practice.practiceMode ? ' active' : '')}
+              onClick={() => practice.practiceMode && handleTogglePracticeMode(false)}
+            >Whole song</button>
+            <button
+              type="button"
+              className={"mode-btn" + (practice.practiceMode ? ' active' : '')}
+              onClick={() => !practice.practiceMode && handleTogglePracticeMode(true)}
+            >Practice</button>
+          </div>
+        </div>
+        {practice.practiceMode && (
+          <div className="field">
+            <label>Range</label>
+            <div className="range-input">
+              <input
+                type="number"
+                min="1"
+                max={practice.total || 1}
+                value={practice.rangeStart + 1}
+                onChange={(e) => practice.setRange(Number(e.target.value) - 1, practice.rangeEnd)}
+              />
+              <span>to</span>
+              <input
+                type="number"
+                min="1"
+                max={practice.total || 1}
+                value={practice.rangeEnd + 1}
+                onChange={(e) => practice.setRange(practice.rangeStart, Number(e.target.value) - 1)}
+              />
+            </div>
+          </div>
+        )}
+        <div className="actions">
+          {practice.practiceMode ? (
+            <div className="practice-nav">
+              <button
+                type="button"
+                className="ghost practice-nav-btn"
+                onClick={practice.prev}
+                disabled={practice.currentIndex <= practice.rangeStart}
+              >{'\u25C0'}</button>
+              <span className="measure-indicator">
+                {practice.total ? ('Measure ' + (practice.currentIndex + 1) + ' of ' + practice.total) : 'No measures'}
+              </span>
+              <button
+                type="button"
+                className="ghost practice-nav-btn"
+                onClick={practice.next}
+                disabled={practice.currentIndex >= practice.rangeEnd}
+              >{'\u25B6'}</button>
+              <button className="primary play-btn" onClick={practice.togglePlay} disabled={!practice.total}>
+                {practice.isPlaying ? '\u25A0 Stop' : '\u25B6 Play'}
+              </button>
+              <label className={"practice-repeat-toggle" + (practice.repeatOn ? ' on' : '')}>
+                <input type="checkbox" checked={practice.repeatOn} onChange={practice.toggleRepeat} />
+                Repeat
+              </label>
+            </div>
+          ) : (
+            <button className="primary play-btn" onClick={handlePlayToggle}>{isPlaying ? '\u25A0 Stop' : '\u25B6 Play'}</button>
+          )}
+          <button className="ghost" onClick={handleCopy}>{copied ? 'Copied' : 'Copy as text'}</button>
+          <button className="ghost" onClick={handleDownloadPdf}>Download PDF</button>
+        </div>
+      </div>
+      {pdfError && <div className="error">{pdfError}</div>}
+
+      {totalNotes === 0 ? (
+        <div className="score">
+          <EmptyState icon={<IconSheet />} title="Nothing to show yet" hint="Add some notes above to see your sheet." />
+        </div>
+      ) : (
+        <div className="score">
+          <div className="measures-row">
+            {part.measures.map((m, i) => {
+              const isActiveMeasure = !!activeProgress && ((activeProgress.treble && activeProgress.treble.measureIndex === i) || (activeProgress.bass && activeProgress.bass.measureIndex === i));
+              const activeTrebleIndex = activeProgress && activeProgress.treble && activeProgress.treble.measureIndex === i ? activeProgress.treble.groupIndex : -1;
+              const activeBassIndex = activeProgress && activeProgress.bass && activeProgress.bass.measureIndex === i ? activeProgress.bass.groupIndex : -1;
+              return (
+                <Measure
+                  key={i}
+                  measure={m}
+                  rangeTreble={rangeTreble}
+                  rangeBass={rangeBass}
+                  showOctave={showOctave}
+                  hasBass={part.hasBass}
+                  mode={mode}
+                  isActiveMeasure={isActiveMeasure}
+                  activeTrebleIndex={activeTrebleIndex}
+                  activeBassIndex={activeBassIndex}
+                  practiceSelectable={practice.practiceMode}
+                  isPracticeSelected={practice.practiceMode && i === practice.currentIndex}
+                  isOutOfRange={practice.practiceMode && (i < practice.rangeStart || i > practice.rangeEnd)}
+                  measureIndex={i}
+                  onSelectMeasure={practice.selectMeasure}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SongCard({ song, onLoad, onDelete, isPlaying, onPlayToggle, busy }) {
+  const noteCount = useMemo(() => {
+    return song.measures.reduce((acc, m) => acc + (m.treble ? m.treble.length : 0) + (m.bass ? m.bass.length : 0), 0);
+  }, [song]);
+  const savedLabel = useMemo(() => {
+    if (!song.savedAt) return '';
+    try {
+      return new Date(song.savedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    } catch (e) { return ''; }
+  }, [song.savedAt]);
+
+  return (
+    <div className="song-card">
+      <div className="song-card-main">
+        <div className="song-card-name">{song.name || 'Untitled song'}</div>
+        <div className="song-card-meta">
+          {song.measures.length} measure{song.measures.length === 1 ? '' : 's'} &middot; {noteCount} note{noteCount === 1 ? '' : 's'}
+          {savedLabel && <React.Fragment> &middot; saved {savedLabel}</React.Fragment>}
+        </div>
+      </div>
+      <div className="song-card-actions">
+        <button type="button" className="primary play-btn" onClick={onPlayToggle}>{isPlaying ? '\u25A0 Stop' : '\u25B6 Play'}</button>
+        <button type="button" className="ghost" onClick={onLoad}>Open in editor</button>
+        <button type="button" className="chip-remove song-delete" onClick={onDelete} disabled={busy} title="Delete song"><IconTrash /></button>
+      </div>
+    </div>
+  );
+}
+
+function MySongsTab({ onLoadSong, onGoToCreate }) {
+  const [songs, setSongs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [playingId, setPlayingId] = useState(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const loaded = await listSavedSongs();
+      setSongs(loaded);
+    } catch (err) {
+      setError(err.message || 'Could not load saved songs.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    return () => stopPlayback();
+  }, [refresh]);
+
+  const handlePlayToggle = (song) => {
+    if (playingId === song.id) {
+      stopPlayback();
+      setPlayingId(null);
+      setIsPaused(false);
+      return;
+    }
+    const part = composerToPart(song.measures, song.tempo);
+    playPart(part, song.tempo, () => { setPlayingId(null); setIsPaused(false); });
+    setPlayingId(song.id);
+    setIsPaused(false);
+  };
+
+  const handleFloatingPauseToggle = () => {
+    if (isPaused) { resumePlayback(); setIsPaused(false); }
+    else { pausePlayback(); setIsPaused(true); }
+  };
+
+  const handleFloatingStop = () => {
+    stopPlayback();
+    setPlayingId(null);
+    setIsPaused(false);
+  };
+
+  const playingSong = useMemo(() => songs.find(s => s.id === playingId) || null, [songs, playingId]);
+
+  const handleDelete = async (song) => {
+    stopPlayback();
+    setPlayingId(null);
+    setIsPaused(false);
+    setBusyId(song.id);
+    try {
+      await deleteSavedSong(song.id);
+      setSongs(prev => prev.filter(s => s.id !== song.id));
+    } catch (err) {
+      setError(err.message || 'Could not delete this song.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const backend = useMemo(() => getStorageBackend(), []);
+
+  return (
+    <div>
+      {playingSong && (
+        <FloatingPlayer
+          label={playingSong.name || 'Untitled song'}
+          isPaused={isPaused}
+          onTogglePause={handleFloatingPauseToggle}
+          onStop={handleFloatingStop}
+        />
+      )}
+      <div className="sub composer-intro">
+        Songs you save from the Create tab show up here.{' '}
+        {backend === 'local'
+          ? "They're saved to this browser's local storage, on this device only."
+          : "Local storage isn't available in this browser, so saving is disabled."}
+      </div>
+
+      {loading ? (
+        <div className="skeleton-list">
+          <div className="skeleton-card" />
+          <div className="skeleton-card" />
+          <div className="skeleton-card" />
+        </div>
+      ) : error ? (
+        <div className="error">{error}</div>
+      ) : songs.length === 0 ? (
+        <div className="score">
+          <EmptyState
+            icon={<IconSongs />}
+            title="No saved songs yet"
+            hint={'Build one in the Create tab, then hit "Save to My Songs" to see it here.'}
+            action={onGoToCreate && (
+              <button type="button" className="ghost" onClick={onGoToCreate}>Go to Create tab</button>
+            )}
+          />
+        </div>
+      ) : (
+        <div className="song-list">
+          {songs.map(song => (
+            <SongCard
+              key={song.id}
+              song={song}
+              isPlaying={playingId === song.id}
+              busy={busyId === song.id}
+              onPlayToggle={() => handlePlayToggle(song)}
+              onLoad={() => onLoadSong(song)}
+              onDelete={() => handleDelete(song)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LinkSiteRow({ site, onSave, onDelete }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(site.name);
+  const [url, setUrl] = useState(site.url);
+  const [note, setNote] = useState(site.note || '');
+
+  useEffect(() => {
+    setName(site.name);
+    setUrl(site.url);
+    setNote(site.note || '');
+  }, [site]);
+
+  const handleSave = () => {
+    if (!name.trim() || !url.trim()) return;
+    onSave({ ...site, name: name.trim(), url: url.trim(), note: note.trim() });
+    setEditing(false);
+  };
+  const handleCancel = () => {
+    setName(site.name);
+    setUrl(site.url);
+    setNote(site.note || '');
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <div className="link-card">
+        <div className="link-edit-row">
+          <input name="name" type="text" value={name} placeholder="Site name" onChange={(e) => setName(e.target.value)} />
+          <input name="url" type="text" value={url} placeholder="https://..." onChange={(e) => setUrl(e.target.value)} />
+          <input name="note" type="text" value={note} placeholder="Note (optional)" onChange={(e) => setNote(e.target.value)} />
+        </div>
+        <div className="link-card-actions">
+          <button type="button" className="ghost" onClick={handleSave}>Save</button>
+          <button type="button" className="ghost" onClick={handleCancel}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
+
+  const href = /^https?:\/\//i.test(site.url) ? site.url : ('https://' + site.url);
+
+  return (
+    <div className="link-card">
+      <div className="link-card-main">
+        <div className="link-card-name">
+          <a href={href} target="_blank" rel="noopener noreferrer">{site.name}</a>
+        </div>
+        {site.note && <div className="link-card-note">{site.note}</div>}
+      </div>
+      <div className="link-card-actions">
+        <button type="button" className="ghost" onClick={() => setEditing(true)}><IconEdit />Edit</button>
+        <button type="button" className="chip-remove song-delete" onClick={onDelete} title="Remove site"><IconTrash /></button>
+      </div>
+    </div>
+  );
+}
+
+function LinkSitesTab() {
+  const [sites, setSites] = useState(() => loadLinkSites());
+  const [newName, setNewName] = useState('');
+  const [newUrl, setNewUrl] = useState('');
+  const [newNote, setNewNote] = useState('');
+  const [formError, setFormError] = useState(null);
+
+  useEffect(() => { saveLinkSites(sites); }, [sites]);
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!newName.trim() || !newUrl.trim()) {
+      setFormError('Give the site a name and a link before adding it.');
+      return;
+    }
+    const site = {
+      id: 'site_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      name: newName.trim(),
+      url: newUrl.trim(),
+      note: newNote.trim()
+    };
+    setSites(prev => [...prev, site]);
+    setNewName('');
+    setNewUrl('');
+    setNewNote('');
+  };
+
+  const handleUpdate = (updated) => {
+    setSites(prev => prev.map(s => s.id === updated.id ? updated : s));
+  };
+  const handleDelete = (id) => {
+    setSites(prev => prev.filter(s => s.id !== id));
+  };
+
+  return (
+    <div>
+      <div className="sub composer-intro">
+        Sites for finding free .xml / .mxl sheet music or .mid/.midi piano songs to upload above.
+        Add your own links below &mdash; they're saved to this browser only.
+      </div>
+
+      <form className="link-form" onSubmit={handleAdd}>
+        <input name="name" type="text" placeholder="Site name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+        <input name="url" type="text" placeholder="https://..." value={newUrl} onChange={(e) => setNewUrl(e.target.value)} />
+        <input name="note" type="text" placeholder="Note (optional)" value={newNote} onChange={(e) => setNewNote(e.target.value)} />
+        <button type="submit" className="ghost">+ Add site</button>
+      </form>
+      {formError && <div className="error">{formError}</div>}
+
+      {sites.length === 0 ? (
+        <div className="score">
+          <EmptyState
+            icon={<IconLink />}
+            title="No sites saved yet"
+            hint="Add a link above to keep track of places you find sheet music."
+          />
+        </div>
+      ) : (
+        <div className="link-list">
+          {sites.map(site => (
+            <LinkSiteRow
+              key={site.id}
+              site={site}
+              onSave={handleUpdate}
+              onDelete={() => handleDelete(site.id)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HelpPanel() {
+  return (
+    <div className="help-panel">
+      <div className="help-section">
+        <h3>Create a song<span className="help-badge">easiest way to start</span></h3>
+        <ol className="help-steps featured">
+          <li>Open the <strong>Create a song</strong> tab.</li>
+          <li>Pick an accidental (&#9837; &#9838; &#9839;) and an octave &mdash; this is what the next note you tap will use.</li>
+          <li>Tap a letter (C D E F G A B) to add that note to the treble line. Tap <strong>rest</strong> for a silent beat.</li>
+          <li>Prefer singing? Tap <strong>Record</strong> under Microphone and hum or sing each note &mdash; it's detected and added automatically.</li>
+          <li>Change the accidental or octave any time before tapping the next letter.</li>
+          <li>Made a mistake? Tap the note itself to fix its pitch, add a lyric, or delete it.</li>
+          <li>Tap <strong>+ Add measure</strong> when you're ready for the next measure.</li>
+          <li>Only need a melody? Leave <strong>Add a bass line</strong> off. Turn it on to add a second, lower line the same way.</li>
+          <li>Set the tempo and tap <strong>Play</strong> to hear it back.</li>
+          <li>Give it a name and tap <strong>Save to My Songs</strong> to keep it on this device.</li>
+        </ol>
+      </div>
+
+      <div className="help-section">
+        <h3>Upload a score</h3>
+        <p>
+          Drop in a MusicXML or MIDI file (.xml, .mxl, .mid/.midi) and it's redrawn as letter names on a grand staff,
+          with any lyrics lined up under the notes. Pick a different part from the dropdown if the file
+          has more than one instrument. Once you're viewing it, you can save it into My Songs too.
+        </p>
+      </div>
+
+      <div className="help-section">
+        <h3>My Songs</h3>
+        <p>
+          Anything you save &mdash; whether built from scratch or saved from an upload &mdash; lives here.
+          Play it back, reopen it in the editor to keep working on it, or delete it. Songs are stored only
+          in this browser on this device.
+        </p>
+      </div>
+
+      <div className="help-section">
+        <h3>Find Sheet Music</h3>
+        <p>
+          A list of sites where you can find free MusicXML or .mxl files to upload. Add your own sites,
+          edit or remove any of them &mdash; your list is saved to this browser.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [activeTab, setActiveTab] = useState('upload');
+  const [showHelp, setShowHelp] = useState(false);
+  const [fileName, setFileName] = useState(null);
+  const [parts, setParts] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [showOctave, setShowOctave] = useState(true);
+  const [mode, setMode] = useState('letters');
+  const [error, setError] = useState(null);
+  const [dragging, setDragging] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [playProgress, setPlayProgress] = useState(null);
+  const [tempo, setTempo] = useState(100);
+  const [uploadSongName, setUploadSongName] = useState('');
+  const [uploadSaveState, setUploadSaveState] = useState('idle');
+  const [uploadSaveError, setUploadSaveError] = useState(null);
+  const [isParsing, setIsParsing] = useState(false);
+  const inputRef = useRef(null);
+  const libraryFileRef = useRef(null);
+  const [libraryBusy, setLibraryBusy] = useState(false);
+  const [libraryMessage, setLibraryMessage] = useState(null);
+  const [libraryError, setLibraryError] = useState(null);
+  const [libraryVersion, setLibraryVersion] = useState(0);
+
+  const handleExportLibrary = async () => {
+    setLibraryError(null);
+    setLibraryMessage(null);
+    setLibraryBusy(true);
+    try {
+      const count = await exportLibraryToJSON();
+      setLibraryMessage(count > 0 ? ('Exported ' + count + ' song' + (count === 1 ? '' : 's') + '.') : 'Exported (no saved songs yet).');
+      setTimeout(() => setLibraryMessage(null), 2500);
+    } catch (err) {
+      setLibraryError(err.message || 'Could not export the library.');
+    } finally {
+      setLibraryBusy(false);
+    }
+  };
+
+  const handleImportLibraryFile = async (file) => {
+    if (!file) return;
+    setLibraryError(null);
+    setLibraryMessage(null);
+    setLibraryBusy(true);
+    try {
+      const count = await importLibraryFromJSONFile(file);
+      setLibraryMessage('Imported ' + count + ' song' + (count === 1 ? '' : 's') + '.');
+      setLibraryVersion(v => v + 1);
+      setTimeout(() => setLibraryMessage(null), 2500);
+    } catch (err) {
+      setLibraryError(err.message || 'Could not import that file.');
+    } finally {
+      setLibraryBusy(false);
+      if (libraryFileRef.current) libraryFileRef.current.value = '';
+    }
+  };
+
+  const handleFile = useCallback((file) => {
+    setError(null);
+    setParts(null);
+    if (!file) return;
+    setFileName(file.name);
+    setUploadSaveState('idle');
+    setUploadSaveError(null);
+    setUploadSongName(file.name.replace(/\.[^.]+$/, ''));
+    setIsParsing(true);
+    const lowerName = file.name.toLowerCase();
+
+    const processXmlText = (xmlText) => {
+      try {
+        const parsed = parseMusicXML(xmlText);
+        setParts(parsed);
+        const withLyrics = parsed.find(p => p.hasLyrics);
+        setSelectedId((withLyrics || parsed[0]).id);
+      } catch (err) {
+        setError(err.message || 'Something went wrong reading this file.');
+      } finally {
+        setIsParsing(false);
+      }
+    };
+
+    if (lowerName.endsWith('.mxl')) {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const xmlText = await extractMusicXMLFromMxl(e.target.result);
+          processXmlText(xmlText);
+        } catch (err) {
+          setError(err.message || "Couldn't read this compressed .mxl file.");
+          setIsParsing(false);
+        }
+      };
+      reader.onerror = () => { setError('Could not read this file.'); setIsParsing(false); };
+      reader.readAsArrayBuffer(file);
+    } else if (lowerName.endsWith('.mid') || lowerName.endsWith('.midi')) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = parseMIDIFile(e.target.result);
+          setParts(parsed);
+          const withLyrics = parsed.find(p => p.hasLyrics);
+          setSelectedId((withLyrics || parsed[0]).id);
+        } catch (err) {
+          setError(err.message || 'Something went wrong reading this MIDI file.');
+        } finally {
+          setIsParsing(false);
+        }
+      };
+      reader.onerror = () => { setError('Could not read this file.'); setIsParsing(false); };
+      reader.readAsArrayBuffer(file);
+    } else {
+      const reader = new FileReader();
+      reader.onload = (e) => processXmlText(e.target.result);
+      reader.onerror = () => { setError('Could not read this file.'); setIsParsing(false); };
+      reader.readAsText(file);
+    }
+  }, []);
+
+  const onDrop = useCallback((e) => {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    handleFile(file);
+  }, [handleFile]);
+
+  const selectedPart = useMemo(() => {
+    if (!parts || !selectedId) return null;
+    return parts.find(p => p.id === selectedId) || null;
+  }, [parts, selectedId]);
+
+  const practicePart = selectedPart || { measures: [], hasBass: false };
+  const practice = usePracticeMode(practicePart, tempo);
+  const activeProgress = practice.practiceMode ? practice.progress : playProgress;
+
+  useEffect(() => {
+    stopPlayback();
+    setIsPlaying(false);
+    setIsPaused(false);
+    setPlayProgress(null);
+    practice.stop();
+    if (selectedPart) setTempo(selectedPart.tempoBPM || 100);
+  }, [selectedPart]);
+
+  const switchTab = (tab) => {
+    stopPlayback();
+    setIsPlaying(false);
+    setIsPaused(false);
+    setPlayProgress(null);
+    practice.setPracticeMode(false);
+    setActiveTab(tab);
+  };
+
+  const handlePlayToggle = () => {
+    if (!selectedPart) return;
+    if (isPlaying) {
+      stopPlayback();
+      setIsPlaying(false);
+      setIsPaused(false);
+      setPlayProgress(null);
+    } else {
+      practice.stop();
+      playPart(selectedPart, tempo, () => { setIsPlaying(false); setIsPaused(false); setPlayProgress(null); }, (progress) => setPlayProgress(progress));
+      setIsPlaying(true);
+      setIsPaused(false);
+    }
+  };
+
+  const handleFloatingPauseToggle = () => {
+    if (isPaused) { resumePlayback(); setIsPaused(false); }
+    else { pausePlayback(); setIsPaused(true); }
+  };
+
+  const handleFloatingStop = () => {
+    stopPlayback();
+    setIsPlaying(false);
+    setIsPaused(false);
+    setPlayProgress(null);
+  };
+
+  const handleTogglePracticeMode = (on) => {
+    stopPlayback();
+    setIsPlaying(false);
+    setIsPaused(false);
+    setPlayProgress(null);
+    practice.setPracticeMode(on);
+  };
+
+  const rangeTreble = useMemo(() => selectedPart ? heightRangeForStaff(selectedPart, '1') : { min: 28, max: 42 }, [selectedPart]);
+  const rangeBass = useMemo(() => selectedPart ? heightRangeForStaff(selectedPart, '2') : { min: 28, max: 42 }, [selectedPart]);
+
+  const totalNotes = useMemo(() => {
+    if (!selectedPart) return 0;
+    return selectedPart.measures.reduce((acc, m) => {
+      const treble = (m.staves['1'] || []).length;
+      const bass = (m.staves['2'] || []).length;
+      return acc + treble + bass;
+    }, 0);
+  }, [selectedPart]);
+
+  const handleCopy = () => {
+    if (!selectedPart) return;
+    const text = buildExportText(selectedPart);
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  const handleDownloadPdf = () => {
+    if (!selectedPart) return;
+    setError(null);
+    try {
+      const base = fileName ? fileName.replace(/\.[^.]+$/, '') : 'melody';
+      exportPartAsPdf(selectedPart, {
+        title: base,
+        tempoBPM: tempo,
+        showOctave,
+        fileBaseName: base + '-sheet'
+      });
+    } catch (err) {
+      setError(err.message || 'Could not create the PDF.');
+    }
+  };
+
+  const handleSaveUploadedSong = async () => {
+    if (!selectedPart) return;
+    setUploadSaveError(null);
+    setUploadSaveState('saving');
+    const id = 'song_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const song = {
+      id,
+      name: uploadSongName.trim() || 'Untitled song',
+      measures: partToComposerMeasures(selectedPart),
+      tempo,
+      savedAt: new Date().toISOString()
+    };
+    try {
+      await saveSongToLibrary(song);
+      setUploadSaveState('saved');
+      setTimeout(() => setUploadSaveState('idle'), 1800);
+    } catch (err) {
+      setUploadSaveError(err.message || 'Could not save this song.');
+      setUploadSaveState('idle');
+    }
+  };
+
+  const [composerSeed, setComposerSeed] = useState({ key: 0, measures: null, tempo: 100, name: '', id: null });
+
+  const handleLoadSong = (song) => {
+    setComposerSeed({
+      key: Date.now(),
+      measures: JSON.parse(JSON.stringify(song.measures)),
+      tempo: song.tempo || 100,
+      name: song.name || '',
+      id: song.id || null
+    });
+    switchTab('create');
+  };
+
+  return (
+    <div className="wrap">
+      <div className="keystrip">
+        {Array.from({ length: 28 }).map((_, i) => {
+          const blackPositions = [1, 3, 6, 8, 10];
+          const isBlack = blackPositions.includes(i % 12);
+          return <div key={i} className={isBlack ? 'b' : 'w'}></div>;
+        })}
+      </div>
+
+      <header>
+        <h1>Melody, <em>Spelled Out</em></h1>
+        <div className="sub">
+          Upload a MusicXML piano score with lyrics, or build your own. Every measure is drawn as
+          letter names on a grand staff &mdash; treble on top, bass below &mdash; with lyrics under the notes.
+        </div>
+        <button type="button" className="help-toggle" onClick={() => setShowHelp(h => !h)}>
+          {showHelp ? 'Hide how to use this site' : 'How to use this site'}
+        </button>
+      </header>
+
+      {showHelp && <HelpPanel />}
+
+      <div className="library-io-row">
+        <span className="library-io-label">Song library</span>
+        <button type="button" className="ghost" onClick={handleExportLibrary} disabled={libraryBusy} title="Export your song library to a file">
+          {libraryBusy ? <Spinner small /> : <IconDownload />} Export
+        </button>
+        <button type="button" className="ghost" onClick={() => libraryFileRef.current && libraryFileRef.current.click()} disabled={libraryBusy} title="Import a song library file">
+          {libraryBusy ? <Spinner small /> : <IconUpload />} Import
+        </button>
+        <input
+          ref={libraryFileRef}
+          type="file"
+          accept="application/json,.json"
+          style={{ display: 'none' }}
+          onChange={(e) => handleImportLibraryFile(e.target.files[0])}
+        />
+        {libraryMessage && <span className="library-io-msg">{libraryMessage}</span>}
+      </div>
+      {libraryError && <div className="error">{libraryError}</div>}
+
+      <div className="tabs">
+        <button
+          type="button"
+          className={"tab-btn" + (activeTab === 'upload' ? ' active' : '')}
+          onClick={() => switchTab('upload')}
+        >Upload a score</button>
+        <button
+          type="button"
+          className={"tab-btn" + (activeTab === 'create' ? ' active' : '')}
+          onClick={() => switchTab('create')}
+        >Create a song</button>
+        <button
+          type="button"
+          className={"tab-btn" + (activeTab === 'my-songs' ? ' active' : '')}
+          onClick={() => switchTab('my-songs')}
+        >My Songs</button>
+        <button
+          type="button"
+          className={"tab-btn" + (activeTab === 'links' ? ' active' : '')}
+          onClick={() => switchTab('links')}
+        >Find Sheet Music</button>
+      </div>
+
+      {activeTab === 'create' ? (
+        <Composer
+          key={composerSeed.key}
+          initialMeasures={composerSeed.measures}
+          initialTempo={composerSeed.tempo}
+          initialName={composerSeed.name}
+          initialId={composerSeed.id}
+        />
+      ) : activeTab === 'my-songs' ? (
+        <MySongsTab key={libraryVersion} onLoadSong={handleLoadSong} onGoToCreate={() => switchTab('create')} />
+      ) : activeTab === 'links' ? (
+        <LinkSitesTab />
+      ) : (
+        <React.Fragment>
+      {isPlaying && !practice.practiceMode && (
+        <FloatingPlayer
+          label={fileName}
+          isPaused={isPaused}
+          onTogglePause={handleFloatingPauseToggle}
+          onStop={handleFloatingStop}
+        />
+      )}
+      <div
+        className={"dropzone" + (dragging ? " drag" : "") + (isParsing ? " parsing" : "")}
+        onClick={() => !isParsing && inputRef.current && inputRef.current.click()}
+        onDragOver={(e) => { e.preventDefault(); if (!isParsing) setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={isParsing ? (e) => e.preventDefault() : onDrop}
+        role="button"
+        tabIndex={isParsing ? -1 : 0}
+        aria-disabled={isParsing}
+        onKeyDown={(e) => {
+          if (!isParsing && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            inputRef.current && inputRef.current.click();
+          }
+        }}
+      >
+        {isParsing ? (
+          <div className="dropzone-loading">
+            <Spinner />
+            <span>Reading {fileName}&hellip;</span>
+          </div>
+        ) : (
+          <React.Fragment>
+            <span className="glyph">&#119070;</span>
+            <div className="main">{fileName ? 'Drop another file, or click to browse' : 'Drop a .musicxml, .xml, .mxl, .mid, or .midi file here, or click to browse'}</div>
+            <div className="hint">Compressed (.mxl) and uncompressed MusicXML both work, and so does Standard MIDI (.mid/.midi)</div>
+          </React.Fragment>
+        )}
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".xml,.musicxml,.mxl,.mid,.midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,audio/midi,audio/x-midi"
+          onChange={(e) => handleFile(e.target.files[0])}
+          disabled={isParsing}
+        />
+      </div>
+
+      {fileName && !error && (
+        <div className="filename">loaded: <b>{fileName}</b></div>
+      )}
+
+      {error && <div className="error">{error}</div>}
+
+      {parts && parts.length > 0 && (
+        <div className="controls">
+          <div className="field">
+            <label>Part</label>
+            <select value={selectedId || ''} onChange={(e) => setSelectedId(e.target.value)}>
+              {parts.map(p => (
+                <option key={p.id} value={p.id}>{p.name}{p.hasLyrics ? '  (has lyrics)' : ''}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label>Display</label>
+            <div className="mode-switch">
+              <button
+                type="button"
+                className={"mode-btn" + (mode === 'letters' ? ' active' : '')}
+                onClick={() => setMode('letters')}
+              >Letters</button>
+              <button
+                type="button"
+                className={"mode-btn" + (mode === 'notes' ? ' active' : '')}
+                onClick={() => setMode('notes')}
+              >Notes</button>
+            </div>
+          </div>
+          {mode === 'letters' && (
+            <label className="toggle">
+              <input type="checkbox" checked={showOctave} onChange={(e) => setShowOctave(e.target.checked)} />
+              Show octave numbers
+            </label>
+          )}
+          <div className="field">
+            <label>Tempo</label>
+            <div className="tempo-input">
+              <input
+                type="number"
+                min="20"
+                max="300"
+                value={tempo}
+                onChange={(e) => setTempo(Number(e.target.value) || 100)}
+              />
+              <span>bpm</span>
+            </div>
+          </div>
+          <div className="field">
+            <label>Playback</label>
+            <div className="mode-switch">
+              <button
+                type="button"
+                className={"mode-btn" + (!practice.practiceMode ? ' active' : '')}
+                onClick={() => practice.practiceMode && handleTogglePracticeMode(false)}
+              >Whole song</button>
+              <button
+                type="button"
+                className={"mode-btn" + (practice.practiceMode ? ' active' : '')}
+                onClick={() => !practice.practiceMode && handleTogglePracticeMode(true)}
+              >Practice</button>
+            </div>
+          </div>
+          {practice.practiceMode && (
+            <div className="field">
+              <label>Range</label>
+              <div className="range-input">
+                <input
+                  type="number"
+                  min="1"
+                  max={practice.total || 1}
+                  value={practice.rangeStart + 1}
+                  onChange={(e) => practice.setRange(Number(e.target.value) - 1, practice.rangeEnd)}
+                />
+                <span>to</span>
+                <input
+                  type="number"
+                  min="1"
+                  max={practice.total || 1}
+                  value={practice.rangeEnd + 1}
+                  onChange={(e) => practice.setRange(practice.rangeStart, Number(e.target.value) - 1)}
+                />
+              </div>
+            </div>
+          )}
+          <div className="actions">
+            {practice.practiceMode ? (
+              <div className="practice-nav">
+                <button
+                  type="button"
+                  className="ghost practice-nav-btn"
+                  onClick={practice.prev}
+                  disabled={practice.currentIndex <= practice.rangeStart}
+                >{'\u25C0'}</button>
+                <span className="measure-indicator">
+                  {practice.total ? ('Measure ' + (practice.currentIndex + 1) + ' of ' + practice.total) : 'No measures'}
+                </span>
+                <button
+                  type="button"
+                  className="ghost practice-nav-btn"
+                  onClick={practice.next}
+                  disabled={practice.currentIndex >= practice.rangeEnd}
+                >{'\u25B6'}</button>
+                <button className="primary play-btn" onClick={practice.togglePlay} disabled={!practice.total}>
+                  {practice.isPlaying ? '\u25A0 Stop' : '\u25B6 Play'}
+                </button>
+                <label className={"practice-repeat-toggle" + (practice.repeatOn ? ' on' : '')}>
+                  <input type="checkbox" checked={practice.repeatOn} onChange={practice.toggleRepeat} />
+                  Repeat
+                </label>
+              </div>
+            ) : (
+              <button className="primary play-btn" onClick={handlePlayToggle}>{isPlaying ? '\u25A0 Stop' : '\u25B6 Play'}</button>
+            )}
+            <button className="ghost" onClick={handleCopy}>{copied ? 'Copied' : 'Copy as text'}</button>
+            <button className="ghost" onClick={handleDownloadPdf}>Download PDF</button>
+          </div>
+        </div>
+      )}
+
+      {selectedPart && totalNotes > 0 && (
+        <div className="upload-save-row">
+          <input
+            type="text"
+            className="song-name-input"
+            placeholder="Song name"
+            value={uploadSongName}
+            onChange={(e) => setUploadSongName(e.target.value)}
+          />
+          <button type="button" className="primary" onClick={handleSaveUploadedSong} disabled={uploadSaveState === 'saving'}>
+            {uploadSaveState === 'saved' ? 'Saved to My Songs' : uploadSaveState === 'saving' ? 'Saving\u2026' : 'Save to My Songs'}
+          </button>
+        </div>
+      )}
+      {uploadSaveError && <div className="error">{uploadSaveError}</div>}
+
+      {selectedPart && (
+        totalNotes === 0 ? (
+          <div className="score">
+            <EmptyState icon={<IconSheet />} title="No notes found" hint="This part doesn't have any notes on the melody staff." />
+          </div>
+        ) : (
+          <div className="score">
+            <div className="measures-row">
+              {selectedPart.measures.map((m, i) => {
+                const isActiveMeasure = !!activeProgress && ((activeProgress.treble && activeProgress.treble.measureIndex === i) || (activeProgress.bass && activeProgress.bass.measureIndex === i));
+                const activeTrebleIndex = activeProgress && activeProgress.treble && activeProgress.treble.measureIndex === i ? activeProgress.treble.groupIndex : -1;
+                const activeBassIndex = activeProgress && activeProgress.bass && activeProgress.bass.measureIndex === i ? activeProgress.bass.groupIndex : -1;
+                return (
+                  <Measure
+                    key={i}
+                    measure={m}
+                    rangeTreble={rangeTreble}
+                    rangeBass={rangeBass}
+                    showOctave={showOctave}
+                    hasBass={selectedPart.hasBass}
+                    mode={mode}
+                    isActiveMeasure={isActiveMeasure}
+                    activeTrebleIndex={activeTrebleIndex}
+                    activeBassIndex={activeBassIndex}
+                    practiceSelectable={practice.practiceMode}
+                    isPracticeSelected={practice.practiceMode && i === practice.currentIndex}
+                    isOutOfRange={practice.practiceMode && (i < practice.rangeStart || i > practice.rangeEnd)}
+                    measureIndex={i}
+                    onSelectMeasure={practice.selectMeasure}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )
+      )}
+        </React.Fragment>
+      )}
+
+      {activeTab === 'upload' ? (
+        <footer>Reads &lt;pitch&gt;, &lt;rest&gt;, &lt;chord&gt; and &lt;lyric&gt; elements from staff 1 (treble) and staff 2 (bass) of the selected part.</footer>
+      ) : activeTab === 'create' ? (
+        <footer>Notes you add to the treble staff become staff 1; bass staff notes become staff 2.</footer>
+      ) : activeTab === 'my-songs' ? (
+        <footer>Songs are saved to this browser's local storage &mdash; only on this device, only in this browser.</footer>
+      ) : (
+        <footer>Your link list is saved to this browser's local storage &mdash; only on this device, only in this browser.</footer>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
