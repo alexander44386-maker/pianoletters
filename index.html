@@ -2847,9 +2847,11 @@ function pdfNoteLabel(main, showOctave) {
 
 const PDF_SCALE = 0.9;
 
+const PDF_STAFF_LINE_WIDTH = { treble: 1.1, bass: 0.55 };
+
 function pdfDrawStaff(doc, x, yTop, width, groups, showOctave, staffHeight, clefLabel) {
-  doc.setDrawColor(150);
-  doc.setLineWidth(0.6);
+  doc.setDrawColor(clefLabel === 'Tr' ? 90 : 150);
+  doc.setLineWidth(clefLabel === 'Tr' ? PDF_STAFF_LINE_WIDTH.treble : PDF_STAFF_LINE_WIDTH.bass);
   for (let i = 0; i < 5; i++) {
     const ly = yTop + staffHeight * (i / 4);
     doc.line(x, ly, x + width, ly);
@@ -2904,9 +2906,33 @@ function exportPartAsPdf(part, opts) {
   const perRow = 6;
   const measureWidth = usableWidth / perRow;
   const staffHeight = 46 * PDF_SCALE;
-  const staffGap = 16 * PDF_SCALE;
-  const lyricSpace = 16 * PDF_SCALE;
-  const numberSpace = 12 * PDF_SCALE;
+  const stepPt = staffHeight / 8; // points per diatonic step (see topForHeight)
+
+  const rangeTreble = heightRangeForStaff(part, '1');
+  const rangeBass = heightRangeForStaff(part, '2');
+
+  // How far a staff's ledger notes reach past its own 5 lines, so rows can
+  // be spaced to fit them instead of assuming everything sits inside the
+  // staff. labelPad leaves room for the note-label text itself, which is
+  // drawn centered on the note position.
+  const labelPad = 9 * PDF_SCALE;
+  const minPad = 6 * PDF_SCALE;
+  function extentAbove(range, topLine) {
+    return Math.max(0, range.max - topLine) * stepPt + labelPad;
+  }
+  function extentBelow(range, bottomLine) {
+    return Math.max(0, bottomLine - range.min) * stepPt + labelPad;
+  }
+  const trebleTopLine = CLEF_BOTTOM_LINE_HEIGHT.treble + 8;
+  const bassTopLine = CLEF_BOTTOM_LINE_HEIGHT.bass + 8;
+  const trebleAbove = extentAbove(rangeTreble, trebleTopLine);
+  const trebleBelow = extentBelow(rangeTreble, CLEF_BOTTOM_LINE_HEIGHT.treble);
+  const bassAbove = part.hasBass ? extentAbove(rangeBass, bassTopLine) : 0;
+  const bassBelow = part.hasBass ? extentBelow(rangeBass, CLEF_BOTTOM_LINE_HEIGHT.bass) : 0;
+
+  const numberSpace = 12 * PDF_SCALE + trebleAbove;
+  const staffGap = Math.max(16 * PDF_SCALE, trebleBelow + bassAbove + minPad);
+  const lyricSpace = 16 * PDF_SCALE + (part.hasBass ? bassBelow : trebleBelow);
   const rowGap = 26 * PDF_SCALE;
   const rowHeight = numberSpace + staffHeight + (part.hasBass ? (staffGap + staffHeight) : 0) + lyricSpace + rowGap;
 
@@ -2919,8 +2945,6 @@ function exportPartAsPdf(part, opts) {
   doc.text('Tempo: ' + (opts.tempoBPM || 100) + ' bpm', marginX, 46);
   doc.setTextColor(0);
 
-  const rangeTreble = heightRangeForStaff(part, '1');
-  const rangeBass = heightRangeForStaff(part, '2');
   let y = marginTop;
 
   for (let i = 0; i < part.measures.length; i += perRow) {
