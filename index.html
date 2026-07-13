@@ -2061,6 +2061,69 @@ function detectChordNotes(freqDb, sampleRate, fftSize) {
   return notes;
 }
 
+// Turns a list of currently-sounding notes (from detectChordNotes) into a
+// chord label. Tries every detected note as a possible root against a set
+// of common chord shapes (major, minor, 7th, etc.) and keeps the biggest
+// shape that's fully covered by the notes actually heard. Falls back to
+// just listing the raw note names when nothing matches a known shape, and
+// to a single note name when only one pitch is sounding.
+const CHORD_SHAPES = [
+  { suffix: 'maj7', tones: [0, 4, 7, 11] },
+  { suffix: '7', tones: [0, 4, 7, 10] },
+  { suffix: 'm7', tones: [0, 3, 7, 10] },
+  { suffix: 'm7\u266D5', tones: [0, 3, 6, 10] },
+  { suffix: 'dim7', tones: [0, 3, 6, 9] },
+  { suffix: '', tones: [0, 4, 7] },      // major
+  { suffix: 'm', tones: [0, 3, 7] },     // minor
+  { suffix: 'dim', tones: [0, 3, 6] },
+  { suffix: 'aug', tones: [0, 4, 8] },
+  { suffix: 'sus2', tones: [0, 2, 7] },
+  { suffix: 'sus4', tones: [0, 5, 7] },
+  { suffix: '5', tones: [0, 7] }
+];
+
+function matchChord(notes) {
+  if (!notes || notes.length < 2) {
+    if (notes && notes.length === 1) {
+      const n = notes[0];
+      return { label: n.step + n.accidental };
+    }
+    return null;
+  }
+
+  const pcSet = new Set(notes.map(n => n.midi % 12));
+
+  let best = null;
+  for (const pc of pcSet) {
+    for (const shape of CHORD_SHAPES) {
+      const shapePcs = shape.tones.map(iv => (pc + iv) % 12);
+      const covered = shapePcs.every(p => pcSet.has(p));
+      if (!covered) continue;
+      const extra = pcSet.size - shapePcs.length;
+      const score = shapePcs.length * 10 - extra;
+      if (!best || score > best.score) {
+        best = { score, root: pc, suffix: shape.suffix };
+      }
+    }
+  }
+
+  if (best) {
+    const [step, accidental] = SEMITONE_TO_STEP[best.root];
+    return { label: step + accidental + best.suffix };
+  }
+
+  // No clean shape covers everything heard - just list the notes instead
+  // of showing nothing.
+  const seen = new Set();
+  const names = [];
+  for (const n of notes) {
+    if (seen.has(n.midi % 12)) continue;
+    seen.add(n.midi % 12);
+    names.push(n.step + n.accidental);
+  }
+  return { label: names.join('\u00B7') };
+}
+
 // Listens to the microphone and tries to name the chord being played (e.g.
 // a guitar/piano nearby, or a song playing through the phone's own speaker),
 // calling onCapture(chordLabel) once a chord has held steady for a beat.
@@ -2125,8 +2188,8 @@ function useChordListener(onCapture) {
         const analyserNode = analyserRef.current;
         if (!analyserNode) return;
         analyserNode.getFloatFrequencyData(bufRef.current);
-        const chroma = computeChroma(bufRef.current, ctx.sampleRate, analyserNode.fftSize);
-        const chord = matchChord(chroma);
+        const notes = detectChordNotes(bufRef.current, ctx.sampleRate, analyserNode.fftSize);
+        const chord = matchChord(notes);
         if (chord) {
           setCurrent(chord.label);
           if (stableLabelRef.current !== chord.label) {
