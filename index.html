@@ -1834,13 +1834,34 @@ function nearestNoteFromFreq(freq) {
   return { step, accidental, octave, midi };
 }
 
-// Cheap windowed autocorrelation over a plausible vocal/instrument pitch
-// range (~55Hz-1050Hz), with a light parabolic refinement around the peak.
-function correlationAtLag(buffer, lag) {
+// Windowed, normalized autocorrelation over a plausible vocal/instrument
+// pitch range (~55Hz-1050Hz), with a light parabolic refinement around the
+// chosen peak.
+//
+// IMPORTANT: this used to score every lag with a *raw* (unnormalized) sum
+// of products and just take whichever lag had the single highest score.
+// That's a well-known trap for autocorrelation pitch detectors: a lag at
+// 2x or 3x the true period (i.e. an octave or more *below* the real pitch)
+// reuses the same waveform and can easily out-score the true fundamental's
+// peak, especially on notes with strong overtones. The result is octave
+// errors - the note/chord listener locking onto the wrong pitch even
+// though the general "shape" of the detection looked reasonable. The fix
+// (standard in pitch trackers like YIN/McLeod) is to normalize the
+// correlation and walk lags from shortest (highest frequency) to longest,
+// locking onto the *first* clearly-strong peak instead of whichever peak
+// is tallest overall.
+function normalizedCorrelationAtLag(buffer, lag) {
   const N = buffer.length;
-  let sum = 0;
-  for (let i = 0; i < N - lag; i++) sum += buffer[i] * buffer[i + lag];
-  return sum;
+  const len = N - lag;
+  let sumXY = 0, sumX2 = 0, sumY2 = 0;
+  for (let i = 0; i < len; i++) {
+    const x = buffer[i], y = buffer[i + lag];
+    sumXY += x * y;
+    sumX2 += x * x;
+    sumY2 += y * y;
+  }
+  const denom = sumX2 + sumY2;
+  return denom > 0 ? (2 * sumXY) / denom : 0;
 }
 
 function autoCorrelate(buffer, sampleRate) {
@@ -1854,17 +1875,34 @@ function autoCorrelate(buffer, sampleRate) {
   const maxLag = Math.min(N - 2, Math.ceil(sampleRate / 55));
   if (maxLag <= minLag) return -1;
 
-  let bestLag = -1, bestCorr = -Infinity;
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    const c = correlationAtLag(buffer, lag);
-    if (c > bestCorr) { bestCorr = c; bestLag = lag; }
-  }
-  if (bestLag < 0 || bestCorr <= 0) return -1;
+  const corr = new Float32Array(maxLag + 2);
+  for (let lag = minLag; lag <= maxLag; lag++) corr[lag] = normalizedCorrelationAtLag(buffer, lag);
 
-  const cPrev = correlationAtLag(buffer, bestLag - 1);
-  const cNext = correlationAtLag(buffer, bestLag + 1);
+  // Walk from the shortest lag (highest frequency) upward and lock onto the
+  // first local peak that's clearly a real periodicity, not noise.
+  const PEAK_THRESHOLD = 0.4;
+  let bestLag = -1;
+  for (let lag = minLag + 1; lag < maxLag; lag++) {
+    if (corr[lag] > PEAK_THRESHOLD && corr[lag] >= corr[lag - 1] && corr[lag] >= corr[lag + 1]) {
+      bestLag = lag;
+      break;
+    }
+  }
+  if (bestLag < 0) {
+    // Nothing cleanly crossed the threshold - fall back to the overall
+    // best-scoring lag, but only trust it if it's still reasonably strong.
+    let bestCorr = -Infinity;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      if (corr[lag] > bestCorr) { bestCorr = corr[lag]; bestLag = lag; }
+    }
+    if (bestLag < 0 || bestCorr < 0.15) return -1;
+  }
+
+  const cPrev = corr[bestLag - 1] || 0;
+  const cCur = corr[bestLag];
+  const cNext = corr[bestLag + 1] || 0;
   let refinedLag = bestLag;
-  const denom = (cPrev - 2 * bestCorr + cNext);
+  const denom = (cPrev - 2 * cCur + cNext);
   if (denom !== 0) {
     const shift = 0.5 * (cPrev - cNext) / denom;
     if (shift > -1 && shift < 1) refinedLag = bestLag + shift;
@@ -2030,17 +2068,29 @@ function detectChordNotes(freqDb, sampleRate, fftSize) {
   }
   if (!peaks.length) return [];
 
-  peaks.sort((a, b) => b.mag - a.mag);
-  const maxMag = peaks[0].mag;
+  const maxMag = peaks.reduce((m, p) => Math.max(m, p.mag), 0);
   const HARMONIC_TOLERANCE = 0.035; // ~3.5%, generous enough for slightly detuned instruments
 
+  // Keep only peaks loud enough to trust, then walk them lowest-frequency-
+  // first. This matters because overtones are very often louder than the
+  // fundamental they belong to (common on plucked/struck notes) - if we
+  // walked loudest-first, a loud overtone could get locked in as its own
+  // "fundamental" before the real (quieter) fundamental below it is seen,
+  // and since the harmonic check below only looks for multiples *above* an
+  // already-kept peak, that real fundamental would then also get kept,
+  // leaving both in the result as if two separate notes were sounding.
+  // Processing low-to-high guarantees the true fundamental is locked in
+  // first, so its overtones get filtered out correctly regardless of how
+  // loud they are.
+  const strongPeaks = peaks.filter(p => p.mag >= maxMag * 0.06);
+  strongPeaks.sort((a, b) => a.freq - b.freq);
+
   const fundamentals = [];
-  for (const peak of peaks) {
-    if (peak.mag < maxMag * 0.06) break; // too quiet relative to the loudest note to trust
+  for (const peak of strongPeaks) {
     const isHarmonic = fundamentals.some(f => {
       const ratio = peak.freq / f.freq;
       const nearestMultiple = Math.round(ratio);
-      return nearestMultiple >= 1 && Math.abs(ratio - nearestMultiple) / nearestMultiple < HARMONIC_TOLERANCE;
+      return nearestMultiple >= 2 && Math.abs(ratio - nearestMultiple) / nearestMultiple < HARMONIC_TOLERANCE;
     });
     if (isHarmonic) continue;
     fundamentals.push(peak);
